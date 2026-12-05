@@ -1,0 +1,11 @@
+* text=auto
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.txt text eol=lf
+*.zip binary
+*.png binary
+*.tga binary
+*.ogg binary
