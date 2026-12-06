@@ -62,7 +62,7 @@ Códigos de saída: 0 ok; 1 rejeitado/erro sem alterar o projeto; 2 falhou após
 Cada aplicação cria `<Backups>\transactions\tx_AAAAMMDD_HHMMSS_xxxxxx\` (FORA do projeto):
 | Arquivo | Conteúdo |
 |---|---|
-| `state.json` | fase: `preparing -> ready -> applying -> validating -> committed`; ou `rolling_back -> rolled_back`; `rollback_failed`; `discarded`. Gravado de forma atômica (`.new` + flush + `Replace`) |
+| `state.json` | fase: `preparing -> ready -> applying -> validating -> committed`; ou `rolling_back -> rolled_back`; `rollback_failed`; `discarded`. Gravado de forma atômica (`.new` + flush + `File.Replace` com backup exclusivo `.bak_<id>` na mesma pasta, apagado só após conferir o SHA-256; ver D-025) |
 | `plan.json` | arquivos, ação (NOVO/SUBSTITUI), SHA-256 **anterior** e **esperado**, cópia de rollback |
 | `journal.log` | write-ahead: `MKDIR`, `BEGIN <arq>` (antes de copiar), `DONE <arq>`, `RB <arq>`; flush em disco a cada linha; linha final truncada é ignorada |
 | `rollback\` | cópia dos originais que serão substituídos |

@@ -1,12 +1,12 @@
 # PROJECT_STATE - Avalon Bedrock Optimizer
 
-> Fonte oficial de estado. Em uma nova conversa, leia este arquivo primeiro. Atualizado em 2026-12-01 (correcoes da auditoria, v0.1.1).
+> Fonte oficial de estado. Em uma nova conversa, leia este arquivo primeiro. Atualizado em 2026-12-06 (hotfix da validacao Windows).
 
 - ETAPA_ATUAL: 0 - Infraestrutura e protecao (v0.1.1, correcoes da auditoria de seguranca)
 - ULTIMA_ETAPA_CONCLUIDA: nenhuma. A Etapa 0 so conta como concluida depois que o usuario executar no Windows os testes pendentes (README, secao Verificacao) e enviar a saida.
-- TAREFA_EM_ANDAMENTO: usuario instalar v0.1.1 e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport` + verificacao de backups.
-- ULTIMO_CHECKPOINT: pacote v0.1.1 (ZIP + SHA-256 no chat). Historico Git no sandbox: 49117ad baseline v0.1.0 -> 26f502d WIP -> 9b6b2f1 pre-correcoes -> correcao v0.1.1. O Git real do usuario so existe apos o Setup (cp-0000).
-- PROXIMA_ACAO: aguardar a saida do Test-Infrastructure.ps1 e da verificacao. Falhas -> corrigir antes de tudo. Tudo aprovado -> registrar no TEST_RESULTS/TASKS e so entao iniciar a Etapa 1.
+- TAREFA_EM_ANDAMENTO: hotfix v0.1.1 (update_id `hotfix-0.1.1-windows-a`): corrige Write-JsonAtomic (File.Replace com backup nulo falha no Windows) e Compare-Tree (array vazio vira $null). Usuario deve aplicar e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport`.
+- ULTIMO_CHECKPOINT: git do usuario `e292023` / tag `cp-0000` (v0.1.1 original, validada parcialmente no Windows: C13, C16-C21 e C02/C07/C12/C14 falharam pelos defeitos A e B).
+- PROXIMA_ACAO: aplicar o hotfix (relatorio `reports/sandbox/HOTFIX_WINDOWS_A.md`), rodar a suite e enviar a saida. Todos os casos sem FAIL (C04 pode ser SKIP) -> registrar no TEST_RESULTS/TASKS; so entao a Etapa 0 pode ser considerada concluida. Etapa 1 NAO iniciada.
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).
@@ -22,11 +22,12 @@
 | Lint estatico (9 .ps1) no sandbox | aprovado (heuristico, nao e o parser do PowerShell) |
 | Espelho Python das regras: 48 fixtures | aprovado (nao prova o PowerShell) |
 | Modelo Python do protocolo de transacao: 352 cenarios de queda | aprovado (modelo, nao prova o PowerShell) |
-| Test-Infrastructure.ps1 e demais scripts no Windows PowerShell 5.1 | **NAO EXECUTADO (pendente)** |
+| Modelo Python da gravacao atomica com queda em cada passo (`tests/model_atomic_write.py`) | aprovado (modelo, nao prova o PowerShell) |
+| Test-Infrastructure.ps1 no Windows PowerShell 5.1 apos o hotfix | **NAO EXECUTADO (pendente)**. Antes do hotfix (usuario): falhas por A e B |
 | Minecraft / dispositivo-alvo | nao aplicavel (nenhuma otimizacao existe) |
 
 ## Problemas conhecidos / limites
-- Nenhum script PowerShell foi executado: o sandbox nao tem PowerShell. Pontos de atencao em TEST_RESULTS.json (`pending_windows_tests`).
+- O sandbox do Claude nao tem PowerShell: nada do hotfix foi executado aqui. Quem executa e o usuario no Windows.
 - Janela residual de corrida com links; OneDrive "somente nuvem" e ignorado no backup; pastas vazias nao entram no backup.
 
 ## Tentativas que falharam / descartadas

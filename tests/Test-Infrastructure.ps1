@@ -138,7 +138,8 @@ function Compare-Tree {
         elseif ($Before[$k] -ne $After[$k]) { $d += ('alterado: ' + $k) }
     }
     foreach ($k in $After.Keys) { if (-not $Before.ContainsKey($k)) { $d += ('novo: ' + $k) } }
-    return @($d)
+    # Virgula: sem ela o PowerShell desenrola o array vazio (e o unitario) e o chamador recebe $null/string.
+    return ,$d
 }
 
 function Get-TxInfo {

@@ -684,21 +684,51 @@ function Get-ExclusiveLock {
 function Write-JsonAtomic {
     # Grava JSON de forma atomica: escreve <path>.new, forca o flush em disco e troca pelo arquivo final.
     # Se o processo morrer no meio, o arquivo final fica inteiro (versao antiga ou nova), nunca pela metade.
+    # A troca usa File.Replace com um backup EXCLUSIVO (<path>.bak_<id>, mesma pasta): no Windows, File.Replace com
+    # o 3o argumento nulo falha ("O caminho tem um formato invalido"). O backup so e apagado depois de conferir o SHA-256
+    # do arquivo final; se algo falhar, ele e preservado. Queda entre as duas trocas internas do File.Replace deixa o
+    # arquivo final ausente e o backup presente: Read-JsonFile recupera a copia do backup.
     param([string]$Path, $Object)
     $json = ConvertTo-Json -InputObject $Object -Depth 8
     $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($json + "`n")
     $tmp = $Path + '.new'
     $fs = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
     try { $fs.Write($bytes, 0, $bytes.Length); $fs.Flush($true) } finally { $fs.Dispose() }
-    if ([System.IO.File]::Exists($Path)) { [System.IO.File]::Replace($tmp, $Path, $null) }
-    else { [System.IO.File]::Move($tmp, $Path) }
+    if (-not [System.IO.File]::Exists($Path)) { [System.IO.File]::Move($tmp, $Path); return }
+    $bak = $Path + '.bak_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    while ([System.IO.File]::Exists($bak)) { $bak = $Path + '.bak_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
+    try { [System.IO.File]::Replace($tmp, $Path, $bak) }
+    catch {
+        $err = $_.Exception.Message
+        if ((-not [System.IO.File]::Exists($Path)) -and [System.IO.File]::Exists($bak)) {
+            try { [System.IO.File]::Move($bak, $Path) }
+            catch { throw ('Falha ao substituir {0} ({1}); a copia anterior esta preservada em {2}' -f $Path, $err, $bak) }
+        }
+        throw ('Falha ao substituir {0}: {1}' -f $Path, $err)
+    }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $want = ConvertTo-Hex ($sha.ComputeHash($bytes)) } finally { $sha.Dispose() }
+    if ((Get-FileSha256 $Path) -ne $want) { throw ('Gravacao de {0} nao confere com o esperado; a copia anterior esta preservada em {1}' -f $Path, $bak) }
+    try { [System.IO.File]::Delete($bak) }
+    catch { Write-Warn ('Nao foi possivel apagar o backup temporario (pode apaga-lo): ' + $bak) }
 }
 
 function Read-JsonFile {
     # Devolve o objeto ou $null se o arquivo nao existir ou estiver ilegivel/corrompido.
+    # Se o arquivo estiver ausente mas houver <arquivo>.bak_* (queda no meio de Write-JsonAtomic), le o backup mais novo.
     param([string]$Path)
-    if (-not [System.IO.File]::Exists($Path)) { return $null }
-    try { return ([System.IO.File]::ReadAllText($Path) | ConvertFrom-Json) } catch { return $null }
+    $src = $Path
+    if (-not [System.IO.File]::Exists($src)) {
+        $src = $null
+        $dir = [System.IO.Path]::GetDirectoryName($Path)
+        if ($dir -and [System.IO.Directory]::Exists($dir)) {
+            foreach ($b in [System.IO.Directory]::GetFiles($dir, [System.IO.Path]::GetFileName($Path) + '.bak_*')) {
+                if (($null -eq $src) -or ([System.IO.File]::GetLastWriteTimeUtc($b) -gt [System.IO.File]::GetLastWriteTimeUtc($src))) { $src = $b }
+            }
+        }
+        if ($null -eq $src) { return $null }
+    }
+    try { return ([System.IO.File]::ReadAllText($src) | ConvertFrom-Json) } catch { return $null }
 }
 
 function Add-JournalLine {
