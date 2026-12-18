@@ -1,0 +1,256 @@
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index 804e178..9659747 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -62,7 +62,7 @@ Códigos de saída: 0 ok; 1 rejeitado/erro sem alterar o projeto; 2 falhou após
+ Cada aplicação cria `<Backups>\transactions\tx_AAAAMMDD_HHMMSS_xxxxxx\` (FORA do projeto):
+ | Arquivo | Conteúdo |
+ |---|---|
+-| `state.json` | fase: `preparing -> ready -> applying -> validating -> committed`; ou `rolling_back -> rolled_back`; `rollback_failed`; `discarded`. Gravado de forma atômica (`.new` + flush + `Replace`) |
++| `state.json` | fase: `preparing -> ready -> applying -> validating -> committed`; ou `rolling_back -> rolled_back`; `rollback_failed`; `discarded`. Gravado de forma atômica (`.new` + flush + `File.Replace` com backup exclusivo `.bak_<id>` na mesma pasta, apagado só após conferir o SHA-256; ver D-025) |
+ | `plan.json` | arquivos, ação (NOVO/SUBSTITUI), SHA-256 **anterior** e **esperado**, cópia de rollback |
+ | `journal.log` | write-ahead: `MKDIR`, `BEGIN <arq>` (antes de copiar), `DONE <arq>`, `RB <arq>`; flush em disco a cada linha; linha final truncada é ignorada |
+ | `rollback\` | cópia dos originais que serão substituídos |
+diff --git a/docs/DECISIONS.md b/docs/DECISIONS.md
+index 0fb0dfd..4248b4e 100644
+--- a/docs/DECISIONS.md
++++ b/docs/DECISIONS.md
+@@ -25,3 +25,5 @@ Não repetir alternativas rejeitadas sem nova evidência.
+ | D-019 | Restore: valida tudo antes de gravar (limites, nomes, duplicatas sem diferenciar maiúsculas, colisões arquivo/pasta, links no ZIP), extrai em `<destino>.partial_*` (marcador `.restore-in-progress`) com limite real de bytes e só renomeia para o destino após conferir todos os hashes. Falha limpa a área; queda deixa apenas a pasta `.partial_*` identificável. | Extrair direto no destino: falha deixaria restauração parcial parecida com completa. |
+ | D-020 | Limites: atualização 100 MB / 2000 entradas / 200 MB descompactado / manifesto 256 KB; restore 2048 MB / 50000 entradas / 4096 MB (ajustáveis com `-MaxZipMB -MaxEntries -MaxTotalMB`). | Sem limites: ZIP bomba esgotaria disco/memória. |
+ | D-021 | Três níveis de teste, nunca misturados: (1) `tests/Test-Infrastructure.ps1` = execução REAL no Windows (conta como teste automatizado); (2) `tests/model_recovery.py` = modelo Python do protocolo e `make_update.py verify` = espelho das regras (sandbox, NÃO provam os scripts); (3) lint estático. | Apresentar o modelo/espelho como se fosse teste do PowerShell. |
++| D-025 | `Write-JsonAtomic` troca o arquivo com `File.Replace(tmp, destino, <destino>.bak_<id>)` (backup exclusivo, mesma pasta, nome único, nunca sobrescrito). Só apaga o backup depois de conferir o SHA-256 do arquivo final; se a troca falhar, restaura/preserva o backup. `Read-JsonFile` lê o `.bak_*` mais novo se o arquivo final estiver ausente (queda entre as duas trocas internas do `File.Replace`). Hotfix da validação Windows (v0.1.1, sem mudar a numeração: só os arquivos centrais mudam, identificados por SHA-256). | `File.Replace(..., $null)`: falha no Windows PowerShell 5.1 ("O caminho tem um formato inválido"; reproduzido pelo usuário). Apagar o destino e mover o novo: janela sem arquivo e sem cópia. |
++| D-026 | Funções que devolvem coleções e são usadas com `.Count` sob `Set-StrictMode 2.0`: ou o chamador usa `@(...)` ou a função devolve `,$array`. `Compare-Tree` devolve `,$d` (todos os chamadores usam `.Count`/`-join` direto). | Manter `return @($d)`: o PowerShell desenrola o array vazio e o chamador recebe `$null`. |
+diff --git a/docs/PROJECT_STATE.md b/docs/PROJECT_STATE.md
+index f804ecc..feb7a3d 100644
+--- a/docs/PROJECT_STATE.md
++++ b/docs/PROJECT_STATE.md
+@@ -1,12 +1,12 @@
+ # PROJECT_STATE - Avalon Bedrock Optimizer
+ 
+-> Fonte oficial de estado. Em uma nova conversa, leia este arquivo primeiro. Atualizado em 2026-12-01 (correcoes da auditoria, v0.1.1).
++> Fonte oficial de estado. Em uma nova conversa, leia este arquivo primeiro. Atualizado em 2026-12-06 (hotfix da validacao Windows).
+ 
+ - ETAPA_ATUAL: 0 - Infraestrutura e protecao (v0.1.1, correcoes da auditoria de seguranca)
+ - ULTIMA_ETAPA_CONCLUIDA: nenhuma. A Etapa 0 so conta como concluida depois que o usuario executar no Windows os testes pendentes (README, secao Verificacao) e enviar a saida.
+-- TAREFA_EM_ANDAMENTO: usuario instalar v0.1.1 e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport` + verificacao de backups.
+-- ULTIMO_CHECKPOINT: pacote v0.1.1 (ZIP + SHA-256 no chat). Historico Git no sandbox: 49117ad baseline v0.1.0 -> 26f502d WIP -> 9b6b2f1 pre-correcoes -> correcao v0.1.1. O Git real do usuario so existe apos o Setup (cp-0000).
+-- PROXIMA_ACAO: aguardar a saida do Test-Infrastructure.ps1 e da verificacao. Falhas -> corrigir antes de tudo. Tudo aprovado -> registrar no TEST_RESULTS/TASKS e so entao iniciar a Etapa 1.
++- TAREFA_EM_ANDAMENTO: hotfix v0.1.1 (update_id `hotfix-0.1.1-windows-a`): corrige Write-JsonAtomic (File.Replace com backup nulo falha no Windows) e Compare-Tree (array vazio vira $null). Usuario deve aplicar e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport`.
++- ULTIMO_CHECKPOINT: git do usuario `e292023` / tag `cp-0000` (v0.1.1 original, validada parcialmente no Windows: C13, C16-C21 e C02/C07/C12/C14 falharam pelos defeitos A e B).
++- PROXIMA_ACAO: aplicar o hotfix (relatorio `reports/sandbox/HOTFIX_WINDOWS_A.md`), rodar a suite e enviar a saida. Todos os casos sem FAIL (C04 pode ser SKIP) -> registrar no TEST_RESULTS/TASKS; so entao a Etapa 0 pode ser considerada concluida. Etapa 1 NAO iniciada.
+ 
+ ## O que mudou na v0.1.1 (auditoria)
+ 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).
+@@ -22,11 +22,12 @@
+ | Lint estatico (9 .ps1) no sandbox | aprovado (heuristico, nao e o parser do PowerShell) |
+ | Espelho Python das regras: 48 fixtures | aprovado (nao prova o PowerShell) |
+ | Modelo Python do protocolo de transacao: 352 cenarios de queda | aprovado (modelo, nao prova o PowerShell) |
+-| Test-Infrastructure.ps1 e demais scripts no Windows PowerShell 5.1 | **NAO EXECUTADO (pendente)** |
++| Modelo Python da gravacao atomica com queda em cada passo (`tests/model_atomic_write.py`) | aprovado (modelo, nao prova o PowerShell) |
++| Test-Infrastructure.ps1 no Windows PowerShell 5.1 apos o hotfix | **NAO EXECUTADO (pendente)**. Antes do hotfix (usuario): falhas por A e B |
+ | Minecraft / dispositivo-alvo | nao aplicavel (nenhuma otimizacao existe) |
+ 
+ ## Problemas conhecidos / limites
+-- Nenhum script PowerShell foi executado: o sandbox nao tem PowerShell. Pontos de atencao em TEST_RESULTS.json (`pending_windows_tests`).
++- O sandbox do Claude nao tem PowerShell: nada do hotfix foi executado aqui. Quem executa e o usuario no Windows.
+ - Janela residual de corrida com links; OneDrive "somente nuvem" e ignorado no backup; pastas vazias nao entram no backup.
+ 
+ ## Tentativas que falharam / descartadas
+diff --git a/docs/TASKS.md b/docs/TASKS.md
+index aa31399..6a0aa42 100644
+--- a/docs/TASKS.md
++++ b/docs/TASKS.md
+@@ -6,7 +6,7 @@
+ - Revisão estática e testes de sandbox (lint, espelho de regras, modelo do protocolo).
+ 
+ ## Em andamento
+-- Etapa 0: aguardando o usuário rodar os testes no Windows.
++- Etapa 0: hotfix dos defeitos A (`File.Replace` com backup nulo) e B (`Compare-Tree` com resultado vazio) escrito e verificado só estaticamente/por modelo; aguardando o usuário aplicar e rodar `Test-Infrastructure.ps1 -WriteReport` no Windows (C01-C21).
+ 
+ ## Próximas
+ - Etapa 1 (somente após a Etapa 0 verificada): identificar a versão estável do Minecraft Bedrock Android, obter os arquivos oficiais da Mojang (bedrock-samples) e criar o esqueleto do Resource Pack (manifest, UUIDs, validação).
+@@ -18,4 +18,5 @@
+ ## Pendentes de teste
+ - `.\tests\Test-Infrastructure.ps1 -WriteReport` no Windows PowerShell 5.1 (21 casos; SKIP de link simbólico não conta).
+ - Setup.cmd/Setup.ps1, Validate.ps1 (parser real), Backup/Restore/Checkpoint/Create-Handoff e Apply-Update na prática (README, seção Verificação).
+-- Observar na 1ª execução: `File.Replace` com backup nulo, `ZipArchiveEntry.ExternalAttributes` (.NET 4.7.2+), `Environment.Exit` no modo de falhas, `ConvertTo-Json` de dicionários ordenados.
++- Observar na 1ª execução: `ZipArchiveEntry.ExternalAttributes` (.NET 4.7.2+), `Environment.Exit` no modo de falhas, `ConvertTo-Json` de dicionários ordenados.
++- Pós-hotfix: confirmar no Windows C13, C16-C21 (dependiam de `Update-TxState`) e C02/C07/C12/C14; conferir que não restam `*.bak_*` em `<Backups>\transactions\tx_*` após atualizações normais.
+diff --git a/reports/sandbox/HOTFIX_WINDOWS_A.md b/reports/sandbox/HOTFIX_WINDOWS_A.md
+new file mode 100644
+index 0000000..54a2d25
+--- /dev/null
++++ b/reports/sandbox/HOTFIX_WINDOWS_A.md
+@@ -0,0 +1,20 @@
++# Hotfix da validacao Windows (v0.1.1) - defeitos A e B
++
++Origem: execucao real no Windows PowerShell 5.1.19041.6456 (CLR 4.0.30319.42000, Windows 10), commit `e292023`, tag `cp-0000`.
++update_id: `hotfix-0.1.1-windows-a` (kind=infrastructure, requires_version 0.1.1). VERSION NAO muda (ver D-025).
++
++## Causas
++- **A. `Write-JsonAtomic` (scripts/Common.ps1)**: `[System.IO.File]::Replace($tmp, $Path, $null)` falha no Windows ("O caminho tem um formato invalido"), pois o PowerShell converte `$null` em texto vazio para parametros `string`. O primeiro `Update-TxState` (arquivo ainda inexistente, usa `Move`) funcionava; o segundo (arquivo existente, usa `Replace`) falhava. Efeito em cascata: C13, C16-C21 e a gravacao do relatorio.
++- **B. `Compare-Tree` (tests/Test-Infrastructure.ps1)**: `return @($d)` com `$d` vazio e desenrolado pelo pipeline; o chamador recebe `$null` e `$diff.Count` falha sob `Set-StrictMode 2.0` (C02, C07, C12, C14). Todos os chamadores usam `.Count`/`-join` direto; os demais ajudantes de teste e todas as chamadas em scripts\ ja usam `@(...)`.
++
++## Correcao
++- A: troca com `File.Replace(tmp, destino, <destino>.bak_<id8>)` (backup exclusivo, mesma pasta, nome unico, nunca sobrescreve). Falha da troca: restaura o backup se o destino sumiu e preserva o backup; confere SHA-256 do arquivo final e so entao apaga o backup. `Read-JsonFile` le o `.bak_*` mais novo se o arquivo final estiver ausente (queda entre as duas trocas internas do `File.Replace`).
++- B: `return ,$d` (vazio, unitario e multiplo viram sempre array para o chamador). Semantica da comparacao inalterada.
++- Nada de protecao foi enfraquecido; nenhum teste removido ou rebaixado.
++
++## Verificacao feita no sandbox do Claude (SEM PowerShell)
++- `tools/lint_ps1.py`: aprovado (heuristico). `tests/model_atomic_write.py`: modelo com queda em cada passo, aprovado (nao prova o PowerShell).
++- `tools/make_update.py verify` do pacote: ver relatorio de entrega.
++
++## PENDENTE WINDOWS
++`.\tests\Test-Infrastructure.ps1 -WriteReport` (C01-C21). Etapa 0 NAO concluida ate essa execucao sem FAIL.
+diff --git a/scripts/Common.ps1 b/scripts/Common.ps1
+index e024ff7..151e561 100644
+--- a/scripts/Common.ps1
++++ b/scripts/Common.ps1
+@@ -684,21 +684,51 @@ function Get-ExclusiveLock {
+ function Write-JsonAtomic {
+     # Grava JSON de forma atomica: escreve <path>.new, forca o flush em disco e troca pelo arquivo final.
+     # Se o processo morrer no meio, o arquivo final fica inteiro (versao antiga ou nova), nunca pela metade.
++    # A troca usa File.Replace com um backup EXCLUSIVO (<path>.bak_<id>, mesma pasta): no Windows, File.Replace com
++    # o 3o argumento nulo falha ("O caminho tem um formato invalido"). O backup so e apagado depois de conferir o SHA-256
++    # do arquivo final; se algo falhar, ele e preservado. Queda entre as duas trocas internas do File.Replace deixa o
++    # arquivo final ausente e o backup presente: Read-JsonFile recupera a copia do backup.
+     param([string]$Path, $Object)
+     $json = ConvertTo-Json -InputObject $Object -Depth 8
+     $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($json + "`n")
+     $tmp = $Path + '.new'
+     $fs = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+     try { $fs.Write($bytes, 0, $bytes.Length); $fs.Flush($true) } finally { $fs.Dispose() }
+-    if ([System.IO.File]::Exists($Path)) { [System.IO.File]::Replace($tmp, $Path, $null) }
+-    else { [System.IO.File]::Move($tmp, $Path) }
++    if (-not [System.IO.File]::Exists($Path)) { [System.IO.File]::Move($tmp, $Path); return }
++    $bak = $Path + '.bak_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
++    while ([System.IO.File]::Exists($bak)) { $bak = $Path + '.bak_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
++    try { [System.IO.File]::Replace($tmp, $Path, $bak) }
++    catch {
++        $err = $_.Exception.Message
++        if ((-not [System.IO.File]::Exists($Path)) -and [System.IO.File]::Exists($bak)) {
++            try { [System.IO.File]::Move($bak, $Path) }
++            catch { throw ('Falha ao substituir {0} ({1}); a copia anterior esta preservada em {2}' -f $Path, $err, $bak) }
++        }
++        throw ('Falha ao substituir {0}: {1}' -f $Path, $err)
++    }
++    $sha = [System.Security.Cryptography.SHA256]::Create()
++    try { $want = ConvertTo-Hex ($sha.ComputeHash($bytes)) } finally { $sha.Dispose() }
++    if ((Get-FileSha256 $Path) -ne $want) { throw ('Gravacao de {0} nao confere com o esperado; a copia anterior esta preservada em {1}' -f $Path, $bak) }
++    try { [System.IO.File]::Delete($bak) }
++    catch { Write-Warn ('Nao foi possivel apagar o backup temporario (pode apaga-lo): ' + $bak) }
+ }
+ 
+ function Read-JsonFile {
+     # Devolve o objeto ou $null se o arquivo nao existir ou estiver ilegivel/corrompido.
++    # Se o arquivo estiver ausente mas houver <arquivo>.bak_* (queda no meio de Write-JsonAtomic), le o backup mais novo.
+     param([string]$Path)
+-    if (-not [System.IO.File]::Exists($Path)) { return $null }
+-    try { return ([System.IO.File]::ReadAllText($Path) | ConvertFrom-Json) } catch { return $null }
++    $src = $Path
++    if (-not [System.IO.File]::Exists($src)) {
++        $src = $null
++        $dir = [System.IO.Path]::GetDirectoryName($Path)
++        if ($dir -and [System.IO.Directory]::Exists($dir)) {
++            foreach ($b in [System.IO.Directory]::GetFiles($dir, [System.IO.Path]::GetFileName($Path) + '.bak_*')) {
++                if (($null -eq $src) -or ([System.IO.File]::GetLastWriteTimeUtc($b) -gt [System.IO.File]::GetLastWriteTimeUtc($src))) { $src = $b }
++            }
++        }
++        if ($null -eq $src) { return $null }
++    }
++    try { return ([System.IO.File]::ReadAllText($src) | ConvertFrom-Json) } catch { return $null }
+ }
+ 
+ function Add-JournalLine {
+diff --git a/tests/Test-Infrastructure.ps1 b/tests/Test-Infrastructure.ps1
+index d865b61..ace08cc 100644
+--- a/tests/Test-Infrastructure.ps1
++++ b/tests/Test-Infrastructure.ps1
+@@ -138,7 +138,8 @@ function Compare-Tree {
+         elseif ($Before[$k] -ne $After[$k]) { $d += ('alterado: ' + $k) }
+     }
+     foreach ($k in $After.Keys) { if (-not $Before.ContainsKey($k)) { $d += ('novo: ' + $k) } }
+-    return @($d)
++    # Virgula: sem ela o PowerShell desenrola o array vazio (e o unitario) e o chamador recebe $null/string.
++    return ,$d
+ }
+ 
+ function Get-TxInfo {
+diff --git a/tests/model_atomic_write.py b/tests/model_atomic_write.py
+new file mode 100644
+index 0000000..9e25be5
+--- /dev/null
++++ b/tests/model_atomic_write.py
+@@ -0,0 +1,71 @@
++#!/usr/bin/env python3
++"""MODELO (nao e o PowerShell) do algoritmo de Write-JsonAtomic/Read-JsonFile com queda em cada passo.
++Passos de Write-JsonAtomic quando o arquivo ja existe:
++  0 tmp parcial | 1 tmp completo | 2 Replace: dest->bak | 3 Replace: tmp->dest | 4 hash conferido | 5 bak apagado
++Uso: python tests/model_atomic_write.py   (sai com codigo 1 se algum caso falhar)
++"""
++import json, os, sys, tempfile, glob, uuid
++
++OLD, NEW = {"v": "old"}, {"v": "new"}
++
++def read_json(path):  # espelha Read-JsonFile
++    src = path
++    if not os.path.isfile(src):
++        baks = glob.glob(path + ".bak_*")
++        if not baks:
++            return None
++        src = max(baks, key=os.path.getmtime)
++    try:
++        return json.load(open(src, "rb"))
++    except Exception:
++        return None
++
++def write_atomic(path, obj, crash_at=None, replace_fails=False):  # espelha Write-JsonAtomic
++    tmp = path + ".new"
++    data = json.dumps(obj).encode()
++    if crash_at == 0:
++        open(tmp, "wb").write(data[: len(data) // 2]); raise SystemExit("crash")
++    open(tmp, "wb").write(data)
++    if crash_at == 1: raise SystemExit("crash")
++    if not os.path.exists(path):
++        os.rename(tmp, path); return
++    bak = path + ".bak_" + uuid.uuid4().hex[:8]
++    while os.path.exists(bak): bak = path + ".bak_" + uuid.uuid4().hex[:8]
++    os.rename(path, bak)                 # Replace, parte 1
++    if crash_at == 2: raise SystemExit("crash")
++    if replace_fails:                    # falha de Replace apos a 1a troca -> restaura o backup
++        os.rename(bak, path); raise OSError("replace failed")
++    os.rename(tmp, path)                 # Replace, parte 2
++    if crash_at == 3: raise SystemExit("crash")
++    assert open(path, "rb").read() == data
++    if crash_at == 4: raise SystemExit("crash")
++    os.remove(bak)
++
++fails = []
++def check(name, cond):
++    print(("ok   " if cond else "FAIL ") + name)
++    if not cond: fails.append(name)
++
++for crash in (0, 1, 2, 3, 4, None):
++    d = tempfile.mkdtemp(); p = os.path.join(d, "state.json")
++    write_atomic(p, OLD)
++    try: write_atomic(p, NEW, crash_at=crash)
++    except SystemExit: pass
++    got = read_json(p)
++    if crash is None:
++        check("sem queda: novo e sem residuo (.bak/.new)", got == NEW and os.listdir(d) == ["state.json"])
++    else:
++        check("queda no passo %s: leitura devolve JSON inteiro (antigo ou novo)" % crash, got in (OLD, NEW))
++        if crash in (3, 4): check("queda no passo %s: bak preservado" % crash, bool(glob.glob(p + ".bak_*")))
++    # regravacao apos queda funciona e le o novo valor
++    write_atomic(p, {"v": "next"})
++    check("regravacao apos queda (passo %s)" % crash, read_json(p) == {"v": "next"})
++
++d = tempfile.mkdtemp(); p = os.path.join(d, "state.json"); write_atomic(p, OLD)
++try: write_atomic(p, NEW, replace_fails=True)
++except OSError: pass
++check("falha do Replace: original preservado e legivel", read_json(p) == OLD)
++d = tempfile.mkdtemp(); p = os.path.join(d, "state.json")
++check("arquivo inexistente e sem bak -> None", read_json(p) is None)
++write_atomic(p, OLD); check("primeira gravacao (Move)", read_json(p) == OLD and os.listdir(d) == ["state.json"])
++sys.exit(1 if fails else 0)

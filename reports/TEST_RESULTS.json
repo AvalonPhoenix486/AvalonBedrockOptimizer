@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "legend": {
+    "automated_test": "teste automatizado executado",
+    "static_validation": "validacao estatica (sem executar o codigo no alvo)",
+    "minecraft_test": "teste realizado no Minecraft",
+    "device_test": "teste realizado no dispositivo-alvo (OPPO A6x)",
+    "not_run": "ainda nao verificado",
+    "sandbox_model": "modelo/espelho em Python no sandbox Linux (NAO executa os scripts PowerShell; prova o projeto do protocolo, nao o codigo)"
+  },
+  "runs": [
+    {
+      "id": "sandbox-etapa0-20261128",
+      "timestamp": "2026-11-28T15:00:00-03:00",
+      "source": "claude-sandbox-linux",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (SEM PowerShell e SEM Windows)",
+      "project_version": "0.1.0",
+      "summary": {
+        "pass": 3,
+        "fail": 0,
+        "warn": 0
+      },
+      "checks": [
+        {
+          "id": "tools/lint_ps1.py",
+          "status": "PASS",
+          "message": "8 scripts .ps1: somente ASCII, CRLF, parenteses/chaves balanceados, sem padroes destrutivos, sem armadilha $var: em strings, sem cmdlet+-and sem parenteses. Heuristico: NAO e o parser do PowerShell."
+        },
+        {
+          "id": "tests/make_fixtures.py",
+          "status": "PASS",
+          "message": "7 fixtures de atualizacao geradas; o espelho Python das regras de Apply-Update aceita update_ok e rejeita as 6 update_bad_* pelo motivo esperado. Prova a logica espelhada, NAO o script PowerShell."
+        },
+        {
+          "id": "autoteste do lint",
+          "status": "PASS",
+          "message": "o lint detecta script deliberadamente ruim (parenteses, \"$var:\", Remove-Item -Recurse, cmdlet -and)."
+        }
+      ]
+    },
+    {
+      "id": "sandbox-auditoria-20261201",
+      "timestamp": "2026-12-01T09:00:00-03:00",
+      "source": "claude-sandbox-linux",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (SEM PowerShell e SEM Windows)",
+      "project_version": "0.1.1",
+      "summary": {
+        "pass": 4,
+        "fail": 0,
+        "warn": 0
+      },
+      "checks": [
+        {
+          "id": "tools/lint_ps1.py",
+          "status": "PASS",
+          "message": "9 arquivos .ps1 (8 scripts + tests/Test-Infrastructure.ps1): somente ASCII, CRLF, parenteses/chaves balanceados, sem padroes proibidos, sem armadilha $var: em strings. Heuristico: NAO e o parser do PowerShell."
+        },
+        {
+          "id": "tests/make_fixtures.py",
+          "status": "PASS",
+          "message": "48 fixtures (update_* e restore_*) geradas; o ESPELHO Python das regras (tools/make_update.py verify e checagem de restore) concorda com o esperado em todas. Prova as regras espelhadas, NAO o script PowerShell.",
+          "category": "sandbox_model"
+        },
+        {
+          "id": "tests/model_recovery.py",
+          "status": "PASS",
+          "message": "352 cenarios de queda/falha injetados em cada passo do protocolo de transacao (modelo Python do Apply-Update/-Recover): o projeto sempre volta ao estado original. E um MODELO do algoritmo, NAO prova o codigo PowerShell.",
+          "category": "sandbox_model"
+        },
+        {
+          "id": "revisao-manual",
+          "status": "PASS",
+          "message": "Revisao linha a linha de Common/Restore/Apply-Update/Validate contra os 7 itens da auditoria; ajustes: -ExpectedSha256 completo obrigatorio em infraestrutura, pasta handoffs conferida contra links, -BackupRoot repassado ao Validate. Nada executado no Windows."
+        }
+      ]
+    }
+  ],
+  "pending_windows_tests": [
+    "TUDO abaixo exige Windows PowerShell 5.1 e AINDA NAO foi executado:",
+    ".\\tests\\Test-Infrastructure.ps1 -WriteReport (21 casos C01-C21; SKIP nos de link simbolico sem Administrador/Modo de Desenvolvedor NAO conta como aprovado)",
+    "Setup.cmd / Setup.ps1 sem erro; Validate.ps1 passa (parser real do PowerShell)",
+    "Backup.ps1 (ZIP + .sha256 + backups.csv; juncao/link ignorados e registrados em .skipped.txt); Restore.ps1 restaura identico em pasta nova",
+    "Checkpoint.ps1 (commit + tag cp-0000 + ZIP) e Create-Handoff.ps1",
+    "Apply-Update.ps1: aplicacao valida, rejeicoes (fixtures update_bad_*), DryRun sem residuos, rollback automatico, queda abrupta + -Recover, rollback a partir do backup pre-update, falha durante o rollback",
+    "Pontos de atencao a observar na primeira execucao: [System.IO.File]::Replace com destino de backup nulo; ExternalAttributes de ZipArchiveEntry (.NET 4.7.2+); Environment.Exit(99) no modo de injecao de falhas; ConvertTo-Json de dicionarios ordenados"
+  ],
+  "known_limits": [
+    "Corrida com links/juncoes: ha uma janela residual entre a checagem e a escrita; so um processo local com escrita no projeto a explora (D-018)",
+    "Arquivos 'somente nuvem' do OneDrive sao pontos de reanalise: sao ignorados no backup (avisado); mantenha o projeto fora do OneDrive",
+    "Pastas vazias nao entram no backup (use .gitkeep)"
+  ]
+}

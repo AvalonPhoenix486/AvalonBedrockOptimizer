@@ -1,0 +1,17 @@
+python3 - <<'EOF'
+import json
+def rw(p,f):
+    t=open(p,encoding='utf-8').read(); n=f(t); assert n!=t,p; open(p,'w',encoding='utf-8').write(n)
+rw('docs/PROJECT_STATE.md',lambda t:t.replace("Atualizado em 2026-12-02 (auditoria movel da v0.1.1; codigo inalterado).","Atualizado em 2026-12-03 (auditoria estatica complementar; codigo inalterado).")
+ .replace("- PROXIMA_ACAO:","- AUDITORIA_COMPLEMENTAR (2026-12-03): reports/sandbox/AUDITORIA_V0.1.1_COMPLEMENTAR.md (Setup, Create-Handoff, model_recovery lidos; achado 1 = risco real condicional; achados 2-15 reclassificados; 8 novos achados baixos/info). Nada executado; nenhum .ps1 alterado; sem v0.1.2.\n- PROXIMA_ACAO:",1))
+rw('docs/TASKS.md',lambda t:t.replace("## Em andamento","- Auditoria estatica complementar (2026-12-03): relatorio, sem alteracao de codigo.\n\n## Em andamento",1)
+ .replace("- Achados 1-6 de reports/sandbox/AUDITORIA_V0.1.1.md;","- Achado 1 primeiro (copia de scripts\\ para <tx>\\scripts_old\\ + comando de recuperacao com codigo antigo; ver COMPLEMENTAR secao 2), depois achados 1-6 de reports/sandbox/AUDITORIA_V0.1.1.md e N-1..N-4 do complementar;"))
+rw('docs/DECISIONS.md',lambda t:t.rstrip("\n")+"\n| D-023 | RECOMENDADA para a v0.1.2 (NAO implementada): em `kind=infrastructure`, copiar `scripts\\` para `<tx>\\scripts_old\\` antes do primeiro BEGIN e imprimir o comando de recuperacao que usa essa copia (codigo antigo e coerente). | Confiar que `-Recover` roda com scripts do disco apos queda: pode executar Apply-Update novo com Common antigo (ou o inverso). |\n")
+p='reports/TEST_RESULTS.json'; d=json.load(open(p,encoding='utf-8'))
+d['pending_windows_tests'].append("Auditoria complementar 2026-12-03: File.Copy sobre .ps1 em execucao; Get-ChildItem -Recurse atravessando juncao; atributos da raiz do OneDrive; Create-Handoff com acentos; projeto em pasta com espaco/acento/[ ]; apos v0.1.2, infraestrutura com queda e recuperacao via scripts_old.")
+json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,indent=2); open(p,'a').write("\n")
+EOF
+python3 -c "import json;json.load(open('reports/TEST_RESULTS.json'))" && git add -A && git commit -qm "audit3: auditoria estatica complementar (Setup, Handoff, model_recovery, achado 1); codigo inalterado
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Tt3ntywReapZA8iLqSmvR8" && git log --oneline | head -1; git show --stat --format= HEAD | cat; git diff audit2-base --stat -- scripts tests/Test-Infrastructure.ps1 tests/model_recovery.py tools | wc -l; sha256sum reports/sandbox/AUDITORIA_V0.1.1_COMPLEMENTAR.md scripts/Common.ps1 scripts/Apply-Update.ps1 | cut -d' ' -f1,3

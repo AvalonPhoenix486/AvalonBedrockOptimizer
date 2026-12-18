@@ -1,0 +1,24 @@
+python3 - <<'EOF'
+import json
+def rw(p,f):
+    t=open(p,encoding='utf-8').read(); n=f(t); assert n!=t,p; open(p,'w',encoding='utf-8').write(n)
+rw('docs/DECISIONS.md',lambda t:t.replace("reprova o Validate e impede commit do Checkpoint.","reprova o Validate e recusa o Checkpoint (com `-Wip` o commit WIP ainda ocorre).")+
+"| D-022 | Auditoria movel (2026-12-02): nenhum .ps1 alterado sem PowerShell para validar o parser; achados em `reports/sandbox/AUDITORIA_V0.1.1.md`; correcoes 1-6 ficam para a v0.1.2, testada no Windows. | Editar scripts centrais sem parser real: um erro de sintaxe em Common.ps1 quebraria toda a infraestrutura. |\n")
+rw('docs/PROJECT_STATE.md',lambda t:t.replace("Atualizado em 2026-12-01 (correcoes da auditoria, v0.1.1).","Atualizado em 2026-12-02 (auditoria movel da v0.1.1; codigo inalterado).")
+ .replace("- PROXIMA_ACAO:","- AUDITORIA_MOVEL (2026-12-02): relatorio em reports/sandbox/AUDITORIA_V0.1.1.md (15 achados, 0 criticos provados, nenhum .ps1 alterado). Base: tag audit2-base.\n- PROXIMA_ACAO:",1)
+ .replace("aguardar a saida do Test-Infrastructure.ps1 e da verificacao.","aguardar a saida do Test-Infrastructure.ps1 e da verificacao; depois planejar v0.1.2 com as correcoes 1-6 da auditoria (recuperacao independente/ordem de scripts, Restore x nomes do Backup, ZIP .partial, TEST_RESULTS atomico, testes com motivo, Validate sem seguir links)."))
+rw('docs/TASKS.md',lambda t:t.replace("## Em andamento","- Auditoria movel da v0.1.1 (2026-12-02): relatorio sem alteracao de codigo.\n\n## Em andamento",1)
+ .replace("## Pendentes de teste","## Pendentes de correcao (v0.1.2, apos o Windows)\n- Achados 1-6 de reports/sandbox/AUDITORIA_V0.1.1.md; 7-13 conforme prioridade.\n\n## Pendentes de teste",1))
+p='reports/TEST_RESULTS.json'; d=json.load(open(p,encoding='utf-8'))
+d['runs'].append({"id":"sandbox-auditoria-movel-20261202","timestamp":"2026-12-02T19:30:00-03:00","source":"claude-sandbox-linux","category":"static_validation","executed_on":"linux-sandbox (SEM PowerShell e SEM Windows)","project_version":"0.1.1","summary":{"pass":3,"fail":0,"warn":1},"checks":[
+ {"id":"tests/make_fixtures.py","status":"PASS","category":"sandbox_model","message":"48 fixtures, 0 divergencias (espelho Python; nao prova o PowerShell)."},
+ {"id":"tests/model_recovery.py","status":"PASS","category":"sandbox_model","message":"352 cenarios, 0 falhas (modelo do protocolo; nao prova o PowerShell)."},
+ {"id":"tools/lint_ps1.py","status":"PASS","message":"9 .ps1 aprovados no staging CRLF (heuristico, nao e o parser)."},
+ {"id":"revisao-manual-auditoria","status":"WARN","message":"15 achados (0 criticos provados) em reports/sandbox/AUDITORIA_V0.1.1.md; codigo nao alterado; nada executado no Windows."}]})
+d['pending_windows_tests'].append("Auditoria movel 2026-12-02: alem dos itens acima, testar Checkpoint com transacao pendente (com e sem -Wip), Create-Handoff e Backup/Restore de projeto com nome contendo ~1 (achado 2).")
+json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,indent=2); open(p,'a').write("\n")
+EOF
+python3 -c "import json;json.load(open('reports/TEST_RESULTS.json'))" && git add -A && git commit -qm "audit2: auditoria movel da v0.1.1 (relatorio + docs; codigo .ps1 inalterado)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Tt3ntywReapZA8iLqSmvR8" && git log --oneline | head -2; git diff HEAD~1 --stat | tail -8; grep -n "recusa o checkpoint" docs/ARCHITECTURE.md | head -1

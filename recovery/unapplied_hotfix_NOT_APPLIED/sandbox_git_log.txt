@@ -1,0 +1,4 @@
+158a5de2bfea951d67eb93632c69f3e9f0ee0f5f  (HEAD -> master, tag: hotfix-windows-a) hotfix Windows A/B: Write-JsonAtomic com backup exclusivo, Compare-Tree retorna array (claude, 2026-12-06 18:27:50 -0300)
+fbaaab3e2df113b514dcfbb1906bdf278863a790  (tag: base-v0.1.1) baseline v0.1.1 extracted (base, 2026-12-04 21:34:16 -0300)
+
+--- status (vazio = sem alteracoes nao commitadas)

@@ -1,0 +1,181 @@
+# Avalon Bedrock Optimizer v0.1.1
+## Correção dos defeitos encontrados na validação Windows da Etapa 0
+
+Você deve investigar e corrigir os defeitos encontrados na execução real do projeto no Windows PowerShell 5.1.
+
+**Não avance para a Etapa 1.** O objetivo é concluir a validação da infraestrutura da Etapa 0.
+
+### 1. Evidências confirmadas
+
+Ambiente:
+- Windows PowerShell 5.1.19041.6456
+- CLR 4.0.30319.42000
+- Windows 10
+- Projeto v0.1.1
+- Commit original: `e292023`
+- Tag: `cp-0000`
+
+#### Defeito A: gravação atômica
+
+Arquivo: `scripts/Common.ps1`
+
+Função: `Write-JsonAtomic`.
+
+Trecho atual:
+
+```powershell
+if ([System.IO.File]::Exists($Path)) {
+    [System.IO.File]::Replace($tmp, $Path, $null)
+}
+else {
+    [System.IO.File]::Move($tmp, $Path)
+}
+```
+
+Foi realizado um teste independente no Windows, fora do projeto:
+
+- `File.Replace(source, target, $null)` falhou com `O caminho tem um formato inválido`.
+- `File.Replace(source, target, backup)` funcionou corretamente.
+- O backup foi criado e o arquivo de destino atualizado.
+
+O defeito foi reproduzido de maneira independente e não depende do restante do Avalon.
+
+Esse erro provoca falhas em `Update-TxState`, impedindo o registro das fases das transações.
+
+Consequências observadas:
+- C13: atualização válida falha.
+- C16: atualização de infraestrutura falha.
+- C17 a C21: testes de segurança, rollback e recuperação falham em cascata.
+- O relatório também não consegue substituir atomicamente o arquivo definitivo.
+
+**Correção solicitada:**
+
+Reimplementar a substituição atômica usando um caminho de backup temporário exclusivo, localizado no mesmo diretório do arquivo de destino.
+
+Requisitos:
+1. Não utilizar `File.Replace` com terceiro argumento nulo.
+2. Não sobrescrever um backup anterior.
+3. Preservar o arquivo original se a operação falhar.
+4. Preservar o backup caso a substituição falhe ou a recuperação fique incompleta.
+5. Remover o backup temporário somente depois de confirmar que a substituição foi concluída.
+6. Evitar deixar resíduos desnecessários em operações normais.
+7. Manter compatibilidade com Windows PowerShell 5.1 e .NET Framework 4.x.
+8. Manter a garantia de que o JSON definitivo não fique parcialmente escrito.
+
+Avalie também o comportamento em interrupções abruptas durante a operação. Não reduza as garantias de recuperação existentes.
+
+#### Defeito B: resultados vazios e propriedade Count
+
+Arquivo: `tests/Test-Infrastructure.ps1`
+
+Função:
+
+```powershell
+function Compare-Tree {
+    param($Before, $After)
+    $d = @()
+    foreach ($k in $Before.Keys) {
+        if (-not $After.ContainsKey($k)) {
+            $d += ('removido: ' + $k)
+        }
+        elseif ($Before[$k] -ne $After[$k]) {
+            $d += ('alterado: ' + $k)
+        }
+    }
+    foreach ($k in $After.Keys) {
+        if (-not $Before.ContainsKey($k)) {
+            $d += ('novo: ' + $k)
+        }
+    }
+    return @($d)
+}
+```
+
+O PowerShell pode desenrolar arrays vazios no pipeline, fazendo com que uma atribuição receba `$null`.
+
+Consequentemente, chamadas como:
+
+```powershell
+$diff = Compare-Tree $before $after
+$diff.Count
+```
+
+podem falhar quando não existem diferenças.
+
+Isso foi observado em C02, C07, C12 e C14.
+
+**Correção solicitada:**
+
+Investigue todas as chamadas de `Compare-Tree` e todos os pontos em que o retorno é tratado como coleção.
+
+Implemente a solução mais consistente para garantir que resultados vazios, unitários e múltiplos sejam tratados corretamente.
+
+Não altere a semântica da comparação e não esconda falhas de comparação.
+
+### 2. Investigações adicionais obrigatórias
+
+Antes de modificar:
+
+- Leia integralmente `Common.ps1`.
+- Leia integralmente `Apply-Update.ps1`.
+- Leia integralmente `Test-Infrastructure.ps1`.
+- Inspecione o mecanismo de gravação de `reports/TEST_RESULTS.json`.
+- Procure outros usos de `File.Replace` com argumentos potencialmente incompatíveis.
+- Procure outros retornos de arrays vazios que possam causar problemas semelhantes no PowerShell 5.1.
+
+Não corrija somente os erros visíveis. Verifique se existem outros pontos com a mesma causa.
+
+### 3. Integridade e segurança
+
+Preserve integralmente:
+- As verificações de SHA-256.
+- Os manifestos.
+- Os limites de extração.
+- As proteções contra traversal.
+- As verificações de links e junções.
+- O journal write-ahead.
+- Os mecanismos de rollback.
+- Os mecanismos de recuperação.
+- As proteções contra atualização indevida dos scripts centrais.
+
+Não enfraqueça nenhuma proteção para fazer os testes passarem.
+
+Não remova testes, não transforme FAIL em SKIP e não reduza as exigências dos testes.
+
+### 4. Testes obrigatórios
+
+Após corrigir, execute a suíte em um ambiente Windows PowerShell 5.1, se disponível.
+
+Todos os casos devem ser avaliados individualmente:
+
+- C01 a C21.
+
+Critérios:
+- Nenhum FAIL.
+- C04 pode permanecer SKIP caso o ambiente não permita criar links simbólicos.
+- Nenhum teste pode ser omitido.
+- C13 e C16 precisam concluir a atualização corretamente.
+- C17 precisa comprovar que a junção não permite escrita externa.
+- C18 precisa comprovar rollback automático.
+- C19 precisa comprovar recuperação após interrupção em todas as fases previstas.
+- C20 precisa comprovar recuperação pelo backup pre-update.
+- C21 precisa comprovar preservação e recuperação de transações com rollback incompleto.
+
+Se não houver Windows PowerShell 5.1 disponível no ambiente de trabalho, não declare a suíte aprovada. Faça análise estática e testes possíveis, mas identifique claramente o que ainda depende da validação real no Windows.
+
+### 5. Entrega
+
+Não altere a instalação original do usuário.
+
+Entregue:
+1. Relatório técnico das causas.
+2. Lista dos arquivos alterados.
+3. Diff completo das alterações.
+4. Testes executados e resultados individuais.
+5. SHA-256 do pacote final.
+6. ZIP de atualização compatível com o mecanismo existente, se as correções forem aprovadas.
+7. Instruções exatas para aplicar a correção e validar no Windows.
+
+Não crie uma nova versão oficial nem avance a numeração do projeto sem justificar isso no relatório.
+
+**Importante:** não declare a Etapa 0 concluída apenas porque a correção foi escrita. Ela só estará concluída depois da validação real no Windows.

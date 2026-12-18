@@ -1,0 +1,13 @@
+# Caches e temporarios regeneraveis (mesma lista que o Backup.ps1 exclui)
+__pycache__/
+*.pyc
+*.tmp
+*.partial
+Thumbs.db
+desktop.ini
+.cache/
+_work/
+
+# Saidas de build (a partir da Etapa 1) e ZIPs soltos na raiz
+dist/
+/*.zip

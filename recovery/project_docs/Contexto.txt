@@ -1,0 +1,31 @@
+Este projeto tem como objetivo desenvolver um pacote próprio de otimização para Minecraft Bedrock Mobile.
+
+DISPOSITIVO-ALVO:
+OPPO A6x 4G, equipado com Snapdragon 685. A prioridade é conseguir jogar Minecraft Bedrock Android com o máximo de estabilidade possível, mesmo em situações nas quais o jogo normalmente apresenta quedas bruscas de FPS e congelamentos.
+
+AMBIENTE DE DESENVOLVIMENTO:
+- Computador Windows disponível.
+- PowerShell disponível para automação.
+- Possibilidade de utilizar Python quando necessário.
+- ADB pode ser utilizado para comunicação com o Android, instalação e testes, quando disponível.
+- Claude será o principal responsável pela pesquisa, programação, implementação e manutenção do projeto.
+
+CONCEITO DO PRODUTO:
+
+O Avalon Bedrock Optimizer deverá priorizar:
+- Remoção máxima de partículas.
+- Fogo, tochas e fogueiras com animações estáticas sempre que tecnicamente possível.
+- Redução de animações de blocos e elementos ambientais.
+- Fog extremamente agressiva, com perfis equivalentes a 2, 3 e 4 chunks de visibilidade.
+- Simplificação seletiva de texturas e recursos gráficos.
+- Redução de qualquer processamento visual desnecessário que possa ser controlado por Resource Packs.
+
+A primeira versão deverá utilizar exclusivamente um Resource Pack, sem Behavior Pack, scripts ou alterações nas mecânicas do jogo.
+
+A aparência visual é absolutamente secundária. O pacote pode deixar o Minecraft muito simples, desde que isso proporcione benefícios reais de desempenho.
+
+É importante distinguir redução de visibilidade por fog de redução real da distância de renderização ou simulação. Não atribuir ao Resource Pack capacidades que ele não possui.
+
+A compatibilidade deverá ser direcionada ao Minecraft Bedrock Android estável, utilizando arquivos oficiais da Mojang e verificando a versão efetivamente instalada no dispositivo.
+
+O projeto deverá ser desenvolvido de maneira automatizada, organizada, incremental e com validação técnica. O objetivo não é produzir um FPS Booster de propaganda, mas uma ferramenta funcional, testável e realmente útil para dispositivos modestos.

@@ -1,0 +1,132 @@
+# ETAPA 0 — AUDITORIA E CORREÇÕES DE SEGURANÇA
+
+Foi realizada uma auditoria independente dos seguintes arquivos:
+
+- scripts/Apply-Update.ps1
+- scripts/Common.ps1
+- scripts/Backup.ps1
+- scripts/Restore.ps1
+
+A arquitetura geral foi considerada aproveitável, mas foram identificados problemas que precisam ser corrigidos antes da aprovação da Etapa 0.
+
+Não reconstrua o projeto. Trabalhe sobre a implementação existente, preservando as decisões corretas e modificando apenas o necessário.
+
+## 1. RECUPERAÇÃO DE ATUALIZAÇÕES INTERROMPIDAS
+
+Implemente um sistema de transações persistentes para o Apply-Update.ps1.
+
+Antes da primeira modificação do projeto:
+
+- Registrar identificador da transação.
+- Registrar o backup pre-update.
+- Registrar os arquivos envolvidos.
+- Registrar hashes anteriores e esperados.
+- Registrar quais operações foram concluídas.
+- Manter um estado de transação recuperável fora da pasta principal do projeto.
+
+A implementação deverá detectar transações incompletas em execuções futuras.
+
+Permitir recuperação segura utilizando o backup anterior ou os arquivos de rollback preservados.
+
+Não considerar apenas exceções capturadas. Projetar a recuperação para encerramentos abruptos, como fechamento do PowerShell e desligamento do Windows.
+
+Não apagar informações da transação antes de confirmar a recuperação ou a conclusão.
+
+## 2. SEGURANÇA DOS BACKUPS
+
+Em Common.ps1:
+
+- Corrigir Get-ProjectFileList para verificar também arquivos com ReparsePoint.
+- Não seguir arquivos simbólicos.
+- Registrar arquivos ignorados.
+- Verificar se a raiz do projeto não é uma junção ou link.
+- Preservar a inclusão do histórico .git.
+- Preservar as exclusões atuais de caches.
+
+Não permitir que um backup inclua acidentalmente arquivos externos ao projeto por meio de links.
+
+## 3. SEGURANÇA DO RESTORE
+
+Em Restore.ps1:
+
+- Rejeitar destinos que sejam links simbólicos ou junções.
+- Verificar os componentes relevantes do caminho do destino.
+- Implementar limites para tamanho do ZIP, número de arquivos e tamanho total descompactado.
+- Detectar entradas duplicadas.
+- Detectar colisões entre arquivos e diretórios.
+- Validar caminhos antes da extração.
+- Preparar a restauração em staging temporário seguro.
+- Somente disponibilizar a pasta final após verificar todos os arquivos e hashes.
+- Tratar corretamente falhas durante a extração, sem deixar restaurações parciais confundíveis com restaurações concluídas.
+
+Não sobrescrever o projeto original.
+
+## 4. APLICAÇÃO DE ATUALIZAÇÕES
+
+Em Apply-Update.ps1:
+
+- Proteger os scripts centrais contra substituição por atualizações comuns.
+- Separar atualizações normais de atualizações da própria infraestrutura.
+- Limitar o tamanho de UPDATE_MANIFEST.json.
+- Rejeitar manifestos duplicados.
+- Validar a estrutura e os tipos dos campos do manifesto.
+- Corrigir os caminhos de saída antecipada de DryRun e sem alterações.
+- Garantir limpeza e registro de resultado em todos os fluxos normais.
+- Preservar as verificações de integridade já implementadas.
+
+## 5. SEGURANÇA GERAL
+
+Revisar possíveis condições de corrida envolvendo links e junções.
+
+Verificar os diretórios de backup e staging.
+
+Não executar arquivos recebidos antes de sua validação.
+
+Não confiar apenas nos hashes internos para autenticar a origem de um pacote.
+
+## 6. TESTES AUTOMATIZADOS
+
+Amplie as fixtures e os testes existentes.
+
+Inclua pelo menos:
+
+- Arquivos simbólicos.
+- Junções.
+- Destinos de restauração especiais.
+- ZIP com entradas duplicadas.
+- Manifesto duplicado.
+- Manifesto exageradamente grande.
+- Interrupção simulada durante aplicação.
+- Falha no meio da restauração.
+- Falha durante rollback.
+- DryRun sem deixar staging residual.
+- Atualização tentando substituir scripts protegidos.
+
+Não simule resultados e os apresente como execução real no Windows.
+
+Faça os testes possíveis no seu ambiente e documente separadamente o que ainda exige PowerShell 5.1.
+
+## 7. BACKUPS E ENTREGA
+
+Antes de editar:
+
+- Preparar checkpoint.
+- Preservar arquivos originais.
+- Registrar os hashes anteriores.
+
+Depois de editar:
+
+- Atualizar documentação.
+- Atualizar PROJECT_STATE.md.
+- Atualizar TASKS.md.
+- Atualizar TEST_RESULTS.json.
+- Criar checkpoint da correção.
+- Gerar ZIP atualizado.
+- Verificar a integridade do ZIP.
+- Informar o SHA-256.
+
+Não avançar para a Etapa 1.
+
+Entregar a atualização sem sobrescrever o pacote original da Etapa 0.
+
+**Objetivo: tornar a infraestrutura capaz de sobreviver a falhas e interrupções sem perder o estado anterior do projeto.**

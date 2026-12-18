@@ -1,0 +1,143 @@
+Continue o projeto Avalon Bedrock Optimizer a partir do estado atual, sem iniciar a Etapa 1.
+
+Estamos temporariamente sem PC Windows. Portanto, esta etapa é mobile-only / análise estática.
+
+Regras
+
+- NÃO execute PowerShell.
+- NÃO alegue que testes Windows foram executados.
+- NÃO marque a Etapa 0 como concluída.
+- NÃO altere a v0.1.1 diretamente.
+- NÃO sobrescreva ZIPs, tags, commits ou relatórios históricos.
+- Preserve a tag "audit2-base" ("7b67a17") e o commit atual da auditoria ("00a2fa0").
+- Economize cota: não reexecute em massa testes que já foram executados e aprovados, salvo se houver motivo técnico específico.
+- Se uma conclusão depender de execução real no Windows, marque explicitamente como PENDENTE WINDOWS.
+
+Objetivo
+
+Fazer uma auditoria estática complementar da v0.1.1, concentrando-se exclusivamente nas partes que ainda não foram analisadas linha a linha e nos riscos arquiteturais já encontrados.
+
+1. Auditar integralmente
+
+Leia linha a linha:
+
+- "Setup.ps1"
+- "Create-Handoff.ps1"
+- "model_recovery.py"
+
+Não altere esses arquivos nesta primeira passagem.
+
+Para cada um, registre:
+
+- responsabilidades;
+- entradas e saídas;
+- dependências;
+- tratamento de erros;
+- atomicidade;
+- comportamento após interrupção;
+- compatibilidade com PowerShell 5.1 / Windows quando aplicável;
+- interação com transações, backups, manifests e recovery;
+- riscos de corrupção ou estado parcialmente aplicado;
+- inconsistências com "ARCHITECTURE.md", "DECISIONS.md", "PROJECT_STATE.md" e "TASKS.md".
+
+2. Investigar profundamente o achado 1
+
+Analise o problema:
+
+"Apply-Update.ps1" pode ser aplicado antes de "Common.ps1" por ordem alfabética durante atualização da infraestrutura.
+
+Determine, somente pelo código e arquitetura:
+
+- se o risco é real;
+- quais operações podem ficar indisponíveis após uma interrupção;
+- se "-Recover" depende de arquivos que podem estar justamente na versão parcialmente atualizada;
+- se "Restore.ps1" também pode ser afetado;
+- se existe mecanismo já presente que impeça ou reduza esse problema;
+- qual seria a correção arquitetural mínima.
+
+Não implemente a correção ainda.
+
+Produza uma recomendação objetiva para a futura v0.1.2.
+
+3. Revisar os achados 2–15
+
+Para cada achado já documentado na "AUDITORIA_V0.1.1.md", classifique:
+
+- confirmado estaticamente;
+- parcialmente confirmado;
+- não reproduzível apenas por leitura;
+- falso positivo.
+
+E indique se exige:
+
+- correção de código;
+- teste;
+- documentação;
+- nenhuma ação.
+
+Não invente evidência.
+
+4. Procurar novos bugs, mas com foco
+
+Faça uma busca direcionada por:
+
+- operações não atômicas;
+- arquivos temporários que podem sobreviver a quedas;
+- estados "pending", "validating", "committed", "rolledback";
+- recuperação após interrupção;
+- rename/move entre volumes;
+- arquivos ZIP parcialmente escritos;
+- validação de links/junctions;
+- diferenças entre PowerShell e espelho Python;
+- tratamento de caminhos com caracteres especiais;
+- nomes 8.3 / "~1";
+- falhas silenciosas;
+- dependências de versão do PowerShell/.NET;
+- divergências entre documentação e implementação.
+
+Não transforme isso em uma reescrita geral da infraestrutura.
+
+5. Decisão sobre v0.1.2
+
+Se encontrar uma correção claramente demonstrável e segura:
+
+- NÃO altere v0.1.1;
+- crie uma alteração isolada para futura v0.1.2;
+- registre exatamente o motivo da mudança;
+- não declare a v0.1.2 pronta para Windows se ela ainda não tiver validação Windows.
+
+Se não houver correção segura para fazer sem Windows, não altere código. Apenas documente a recomendação.
+
+6. Relatório
+
+Atualize apenas os documentos necessários para registrar esta auditoria.
+
+O relatório deve conter:
+
+- estado da auditoria;
+- arquivos realmente examinados;
+- achados confirmados;
+- achados reclassificados;
+- novos achados;
+- recomendações;
+- alterações realizadas;
+- testes realmente executados;
+- limitações;
+- itens obrigatoriamente pendentes no Windows;
+- próximo passo.
+
+Não diga "testado" quando significar apenas "analisado estaticamente".
+
+No final, mostre:
+
+1. commit criado;
+2. arquivos alterados;
+3. hashes relevantes;
+4. status da Etapa 0;
+5. lista objetiva do que deverá ser executado no Windows quando o PC voltar.
+
+Se houver necessidade de criar uma v0.1.2, gere um novo artefato e novo SHA-256. A v0.1.1 deve permanecer imutável.
+
+Estado conhecido: 48 fixtures OK, 352 cenários OK e lint heurístico dos 9 ".ps1" OK no sandbox. "Test-Infrastructure.ps1" não foi executado. Nenhum teste desses prova o comportamento real do PowerShell.
+
+Comece pela leitura completa de "Setup.ps1", "Create-Handoff.ps1" e "model_recovery.py". Não altere código antes de concluir essa análise.
