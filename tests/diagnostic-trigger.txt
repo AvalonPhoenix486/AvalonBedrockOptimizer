@@ -1,0 +1,1 @@
+Arquivo temporario de gatilho para executar a validacao apos instrumentar model_recovery.py.
