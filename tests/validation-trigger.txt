@@ -1,0 +1,1 @@
+Gatilho para validar a normalizacao de caminhos em Windows PowerShell 5.1.
