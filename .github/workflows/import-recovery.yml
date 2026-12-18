@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   import:
@@ -20,3 +21,7 @@ jobs:
           python-version: "3.12"
       - name: Validar, extrair e publicar recuperacao
         run: python .github/scripts/import_recovery.py
+      - name: Disparar validacao real no Windows PowerShell 5.1
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run windows-validation.yml --ref main
