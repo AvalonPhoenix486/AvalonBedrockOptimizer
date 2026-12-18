@@ -1,0 +1,62 @@
+name: Validacao Windows PowerShell 5.1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "tools/**"
+      - "VERSION"
+      - ".github/workflows/windows-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "tools/**"
+      - "VERSION"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Confirmar Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $v = $PSVersionTable.PSVersion
+          Write-Host "Windows PowerShell $v"
+          if ($v.Major -ne 5 -or $v.Minor -ne 1) {
+            throw "Este job exige Windows PowerShell 5.1."
+          }
+      - name: Lint estatico dos scripts PowerShell
+        shell: powershell
+        run: python tools/lint_ps1.py scripts/Apply-Update.ps1 scripts/Backup.ps1 scripts/Checkpoint.ps1 scripts/Common.ps1 scripts/Create-Handoff.ps1 scripts/Restore.ps1 scripts/Setup.ps1 scripts/Validate.ps1 tests/Test-Infrastructure.ps1
+      - name: Modelo de recuperacao
+        shell: powershell
+        run: python tests/model_recovery.py
+      - name: Gerar e validar fixtures
+        shell: powershell
+        run: python tests/make_fixtures.py
+      - name: Suite real de infraestrutura
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "tests\Test-Infrastructure.ps1" -WriteReport
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publicar relatorio de teste como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: avalon-windows-powershell-51-results
+          path: reports/TEST_RESULTS.json
+          if-no-files-found: warn
