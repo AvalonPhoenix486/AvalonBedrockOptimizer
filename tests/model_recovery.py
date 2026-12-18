@@ -363,7 +363,12 @@ def main():
         got, _ = snapshot(proj)
         want = {"docs/TASKS.md": sha(UPDATE["docs/TASKS.md"]), "docs/STATE.md": sha(b"estado v1\n"), "tests/a.txt": sha(b"a\n"),
                 "tests/novo.txt": sha(UPDATE["tests/novo.txt"]), "src/fundo/deep/x.txt": sha(UPDATE["src/fundo/deep/x.txt"])}
-        if out != ("committed", True) or got != want or get_state(tx)["status"] != "committed":
+        state = get_state(tx)
+        if out != ("committed", True) or got != want or state["status"] != "committed":
+            print("DIAGNOSTICO caminho feliz: out=%r status=%r" % (out, state.get("status")))
+            print("DIAGNOSTICO faltando=%r" % sorted(set(want) - set(got)))
+            print("DIAGNOSTICO extras=%r" % sorted(set(got) - set(want)))
+            print("DIAGNOSTICO hashes_diferentes=%r" % sorted(k for k in set(got) & set(want) if got[k] != want[k]))
             results.append("FALHOU caminho feliz")
     finally:
         shutil.rmtree(base, ignore_errors=True)
