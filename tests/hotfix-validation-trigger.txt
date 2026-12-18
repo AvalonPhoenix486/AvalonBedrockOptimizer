@@ -1,0 +1,1 @@
+Gatilho de CI para validar as correcoes A/B no Windows PowerShell 5.1.
