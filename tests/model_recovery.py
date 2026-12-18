@@ -105,9 +105,9 @@ def snapshot(root):
     files, dirs = {}, set()
     for dp, dn, fn in os.walk(root):
         for d in dn:
-            dirs.add(os.path.relpath(os.path.join(dp, d), root))
+            dirs.add(os.path.relpath(os.path.join(dp, d), root).replace(os.sep, "/"))
         for f in fn:
-            files[os.path.relpath(os.path.join(dp, f), root)] = hash_of(os.path.join(dp, f))
+            files[os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/")] = hash_of(os.path.join(dp, f))
     return files, dirs
 
 
@@ -365,10 +365,6 @@ def main():
                 "tests/novo.txt": sha(UPDATE["tests/novo.txt"]), "src/fundo/deep/x.txt": sha(UPDATE["src/fundo/deep/x.txt"])}
         state = get_state(tx)
         if out != ("committed", True) or got != want or state["status"] != "committed":
-            print("DIAGNOSTICO caminho feliz: out=%r status=%r" % (out, state.get("status")))
-            print("DIAGNOSTICO faltando=%r" % sorted(set(want) - set(got)))
-            print("DIAGNOSTICO extras=%r" % sorted(set(got) - set(want)))
-            print("DIAGNOSTICO hashes_diferentes=%r" % sorted(k for k in set(got) & set(want) if got[k] != want[k]))
             results.append("FALHOU caminho feliz")
     finally:
         shutil.rmtree(base, ignore_errors=True)
