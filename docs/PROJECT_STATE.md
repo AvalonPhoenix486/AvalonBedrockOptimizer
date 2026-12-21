@@ -6,6 +6,7 @@
 - ULTIMA_ETAPA_CONCLUIDA: nenhuma. A Etapa 0 so conta como concluida depois que o usuario executar no Windows os testes pendentes (README, secao Verificacao) e enviar a saida.
 - TAREFA_EM_ANDAMENTO: usuario instalar v0.1.1 e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport` + verificacao de backups.
 - ULTIMO_CHECKPOINT: pacote v0.1.1 (ZIP + SHA-256 no chat). Historico Git no sandbox: 49117ad baseline v0.1.0 -> 26f502d WIP -> 9b6b2f1 pre-correcoes -> correcao v0.1.1. O Git real do usuario so existe apos o Setup (cp-0000).
+- V0.1.2 (2026-12-21): achado 1 implementado em branch local `v0.1.2-infra-recovery` (base main 07e9522), NAO aprovado: sem PowerShell no sandbox, so lint estatico + modelo Python (357 cenarios) rodaram. Aprovacao exige CI/Windows 5.1 com C01-C26 sem FAIL. Evidencia anterior (main 07e9522): CI run 50322646453 = C01-C21 PASS (log; JSON do artefato nao obtido).
 - PROXIMA_ACAO: aguardar a saida do Test-Infrastructure.ps1 e da verificacao. Falhas -> corrigir antes de tudo. Tudo aprovado -> registrar no TEST_RESULTS/TASKS e so entao iniciar a Etapa 1.
 
 ## O que mudou na v0.1.1 (auditoria)

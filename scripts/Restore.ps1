@@ -46,6 +46,8 @@ try {
     if ($dest.StartsWith('\\.\') -or $dest.StartsWith('\\?\')) { throw 'Destino invalido (caminho de dispositivo).' }
     $destParent = Split-Path -Parent $dest
     if ([string]::IsNullOrEmpty($destParent)) { throw 'Destino invalido (raiz de unidade).' }
+    # scripts_old (snapshot de uma transacao) serve so para Apply-Update.ps1 -Recover: daqui a raiz do projeto seria deduzida errado.
+    if ((Split-Path -Leaf $PSScriptRoot) -ieq 'scripts_old') { throw 'Restore.ps1 nao pode ser executado a partir de scripts_old. Use o comando de recuperacao impresso pelo Apply-Update.ps1.' }
     $projRoot = (Resolve-FullPath (Split-Path -Parent $PSScriptRoot)).TrimEnd('\')
     if (Test-PathInside $dest $projRoot) { throw 'O destino nao pode ficar dentro da pasta do projeto (nada do projeto e sobrescrito).' }
     $leafReason = Test-SafeRelativePath (Split-Path -Leaf $dest)

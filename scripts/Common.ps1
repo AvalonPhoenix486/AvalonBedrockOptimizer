@@ -647,11 +647,13 @@ function Invoke-ScriptChild {
 # Injecao de falhas (SOMENTE para testes; inerte se AVALON_FAULT nao estiver definida - DECISIONS D-016).
 # AVALON_FAULT="<ponto>[:<n>[:<modo>]]": dispara na n-esima passagem (padrao 1) pelo ponto. Modo "exit" (padrao)
 # encerra o processo abruptamente, sem catch/finally, simulando queda; "throw" lanca uma excecao comum.
+# Modos "delete", "corrupt" (troca 1 byte, mesmo tamanho) e "truncate" (corta 1 byte), so com -Target: adulteram o
+# arquivo indicado e a execucao CONTINUA (simulam copia incompleta ou divergente, para provar que a verificacao a detecta).
 # ---------------------------------------------------------------------
 $script:FaultHits = @{}
 
 function Invoke-FaultPoint {
-    param([string]$Name)
+    param([string]$Name, [string]$Target = '')
     $f = $env:AVALON_FAULT
     if (-not $f) { return }
     $parts = $f.Split(':')
@@ -666,6 +668,20 @@ function Invoke-FaultPoint {
     $script:FaultHits[$Name] = $cur
     if ($cur -ne $n) { return }
     if ($mode -eq 'throw') { throw ('FAULT_INJECTION: ' + $Name) }
+    if (@('delete', 'corrupt', 'truncate') -contains $mode) {
+        if ($Target -and [System.IO.File]::Exists($Target)) {
+            if ($mode -eq 'delete') { [System.IO.File]::Delete($Target) }
+            else {
+                $fs = New-Object System.IO.FileStream($Target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                try {
+                    if ($mode -eq 'truncate') { $fs.SetLength($fs.Length - 1) }
+                    else { $b0 = $fs.ReadByte(); $fs.Position = 0; $fs.WriteByte([byte]($b0 -bxor 1)) }
+                }
+                finally { $fs.Dispose() }
+            }
+        }
+        return
+    }
     [System.Environment]::Exit(99)
 }
 

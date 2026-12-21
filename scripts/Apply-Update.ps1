@@ -16,6 +16,12 @@
   recusa novas atualizacoes ate voce rodar  .\scripts\Apply-Update.ps1 -Recover  (que restaura o estado anterior,
   usando os arquivos de rollback ou, se faltarem, o backup pre-update). Nada da transacao e apagado antes de a
   conclusao ou a recuperacao ser confirmada.
+  Atualizacao de INFRAESTRUTURA: antes do primeiro BEGIN, scripts\ inteiro e copiado para <tx>\scripts_old e conferido
+  por SHA-256 (hashes no plan.json e em <tx>\scripts_old.sha256); copia incompleta ou divergente impede a atualizacao.
+  Common.ps1 e Apply-Update.ps1 sao os ULTIMOS a serem trocados, e todo arquivo e gravado por temporario + troca
+  (nunca fica truncado). Se scripts\ ficar inutilizavel, a recuperacao roda DIRETO do snapshot:
+    powershell -NoProfile -ExecutionPolicy Bypass -File "<tx>\scripts_old\Apply-Update.ps1" -Recover -ProjectRoot "<projeto>" -BackupRoot "<backups>"
+  (a partir de scripts_old o -ProjectRoot e obrigatorio e o snapshot e reverificado antes de carregar qualquer codigo dele).
   Codigos de saida: 0 sucesso; 1 rejeitado/erro SEM alterar o projeto; 2 falhou apos alterar (rollback concluido);
   3 rollback incompleto (siga as instrucoes na tela).
 .PARAMETER ExpectedSha256
@@ -44,6 +50,41 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ((Split-Path -Leaf $PSScriptRoot) -ieq 'scripts_old') {
+    # Execucao a partir do snapshot de uma transacao (recuperacao independente de scripts\). Antes de carregar QUALQUER
+    # codigo daqui, o snapshot precisa estar completo e integro (confere <tx>\scripts_old.sha256; so .NET, sem Common.ps1).
+    $snapProblems = New-Object System.Collections.ArrayList
+    if ($PSCmdlet.ParameterSetName -ne 'Recover') { [void]$snapProblems.Add('scripts_old so pode ser usado com -Recover') }
+    if (-not $ProjectRoot) { [void]$snapProblems.Add('informe -ProjectRoot (a raiz do projeto nao pode ser deduzida a partir de scripts_old)') }
+    $sumFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts_old.sha256'
+    $listed = @{}
+    if (-not [System.IO.File]::Exists($sumFile)) { [void]$snapProblems.Add('scripts_old.sha256 ausente: snapshot nao verificavel') }
+    else {
+        foreach ($sl in [System.IO.File]::ReadAllLines($sumFile)) {
+            if (-not $sl.Trim()) { continue }
+            if (-not ($sl -match '^([0-9a-f]{64}) \*(.+)$')) { [void]$snapProblems.Add('linha invalida em scripts_old.sha256'); continue }
+            $wantHash = $Matches[1]
+            $relName = $Matches[2]
+            $listed[$relName.ToLowerInvariant()] = $true
+            $fp = Join-Path $PSScriptRoot ($relName.Replace('/', '\'))
+            if (-not [System.IO.File]::Exists($fp)) { [void]$snapProblems.Add('snapshot incompleto, ausente: ' + $relName); continue }
+            $shaAlg = [System.Security.Cryptography.SHA256]::Create()
+            $fsIn = [System.IO.File]::OpenRead($fp)
+            try { $gotHash = ([System.BitConverter]::ToString($shaAlg.ComputeHash($fsIn))).Replace('-', '').ToLowerInvariant() }
+            finally { $fsIn.Dispose(); $shaAlg.Dispose() }
+            if ($gotHash -ne $wantHash) { [void]$snapProblems.Add('snapshot com SHA-256 divergente: ' + $relName) }
+        }
+        foreach ($ef in [System.IO.Directory]::GetFiles($PSScriptRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
+            $er = $ef.Substring($PSScriptRoot.Length + 1).Replace('\', '/')
+            if (-not $listed.ContainsKey($er.ToLowerInvariant())) { [void]$snapProblems.Add('arquivo extra no snapshot: ' + $er) }
+        }
+    }
+    if ($snapProblems.Count -gt 0) {
+        foreach ($sp in $snapProblems) { Write-Host ('[ERRO]  ' + $sp) -ForegroundColor Red }
+        Write-Host '[ERRO]  Recuperacao a partir de scripts_old RECUSADA. Use o fallback manual impresso pela atualizacao (docs/ARCHITECTURE.md).' -ForegroundColor Red
+        exit 1
+    }
+}
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if (-not $ProjectRoot) { $ProjectRoot = Split-Path -Parent $PSScriptRoot }
 $ProjectRoot = (Resolve-FullPath $ProjectRoot).TrimEnd('\')
@@ -181,6 +222,115 @@ function Save-Preserved {
     [System.IO.File]::Copy($Dest, (Join-Path $dir $name), $false)
 }
 
+function Copy-FileDurable {
+    # Copia $Src para $Dst (que nao pode existir) forcando o flush em disco antes de fechar.
+    param([string]$Src, [string]$Dst)
+    $in = New-Object System.IO.FileStream($Src, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+        $out = New-Object System.IO.FileStream($Dst, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        try { $in.CopyTo($out); $out.Flush($true) } finally { $out.Dispose() }
+    }
+    finally { $in.Dispose() }
+}
+
+function Copy-FileAtomic {
+    # Grava $Dest com o conteudo de $Src sem nunca deixa-lo truncado: copia para <Dest>.avalon_tmp_<id> (na mesma pasta),
+    # confere o SHA-256, e troca. Os nomes temporarios vao ao journal ANTES de serem criados: o rollback apaga o
+    # temporario proprio que sobrar; a copia <Dest>.bak_<id> NUNCA e apagada por queda (so apos conferir o resultado).
+    param([string]$Src, [string]$Dest, [string]$ExpectedHash, [string]$Journal, [string]$Root)
+    $id = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $tmp = $Dest + '.avalon_tmp_' + $id
+    Add-JournalLine $Journal ("TMP`t" + (Get-RelativePath $Root $tmp))
+    Copy-FileDurable $Src $tmp
+    if ((Get-FileSha256 $tmp) -ne $ExpectedHash) {
+        try { [System.IO.File]::Delete($tmp) } catch { }
+        throw ('Copia temporaria nao confere com o SHA-256 esperado: ' + (Get-RelativePath $Root $Dest))
+    }
+    Invoke-FaultPoint 'replace_after_tmp'
+    if (-not [System.IO.File]::Exists($Dest)) {
+        [System.IO.File]::Move($tmp, $Dest)
+        Invoke-FaultPoint 'replace_after_swap'
+        return
+    }
+    # File.Replace exige um caminho de backup valido no Windows PowerShell 5.1 (mesma regra de Write-JsonAtomic).
+    $bak = $Dest + '.bak_' + $id
+    Add-JournalLine $Journal ("BAK`t" + (Get-RelativePath $Root $bak))
+    [System.IO.File]::Replace($tmp, $Dest, $bak)
+    Invoke-FaultPoint 'replace_after_swap'
+    if ((Get-FileSha256 $Dest) -ne $ExpectedHash) { throw ('Gravacao de {0} nao confere; a copia anterior esta preservada em {1}' -f $Dest, $bak) }
+    try { [System.IO.File]::Delete($bak) }
+    catch { Write-Warn ('Nao foi possivel apagar a copia temporaria (pode apaga-la): ' + $bak) }
+}
+
+function New-ScriptsSnapshot {
+    # Copia scripts\ INTEIRO (recursivo, sem links) para <tx>\scripts_old e devolve as entradas {rel, sha256, bytes}
+    # (hash calculado na ORIGEM). Nao confere o resultado: quem chama usa Test-ScriptsSnapshot.
+    param([string]$TxDir, [string]$Root)
+    $srcRoot = Join-Path $Root 'scripts'
+    Assert-NotReparse $srcRoot 'A pasta scripts'
+    $dstRoot = Join-Path $TxDir 'scripts_old'
+    if ([System.IO.Directory]::Exists($dstRoot) -or [System.IO.File]::Exists($dstRoot)) { throw 'scripts_old ja existe nesta transacao (recusado).' }
+    [void][System.IO.Directory]::CreateDirectory($dstRoot)
+    $entries = New-Object System.Collections.ArrayList
+    $stack = New-Object System.Collections.Stack
+    $stack.Push($srcRoot)
+    while ($stack.Count -gt 0) {
+        $d = [string]$stack.Pop()
+        foreach ($sub in [System.IO.Directory]::GetDirectories($d)) {
+            if (Test-IsReparse $sub) { throw ('Link/juncao dentro de scripts\ (snapshot recusado): ' + $sub) }
+            $stack.Push($sub)
+        }
+        foreach ($f in [System.IO.Directory]::GetFiles($d)) {
+            if (Test-IsReparse $f) { throw ('Link dentro de scripts\ (snapshot recusado): ' + $f) }
+            $rel = Get-RelativePath $srcRoot $f
+            $dst = Join-Path $dstRoot ($rel.Replace('/', '\'))
+            $dstDir = Split-Path -Parent $dst
+            if (-not [System.IO.Directory]::Exists($dstDir)) { [void][System.IO.Directory]::CreateDirectory($dstDir) }
+            $h = Get-FileSha256 $f
+            Copy-FileDurable $f $dst
+            [void]$entries.Add([pscustomobject]@{ rel = $rel; sha256 = $h; bytes = (New-Object System.IO.FileInfo($f)).Length })
+            Invoke-FaultPoint 'snapshot_file' $dst
+            Invoke-FaultPoint 'snapshot_after_file'
+        }
+    }
+    return @($entries | Sort-Object { $_.rel })
+}
+
+function Test-ScriptsSnapshot {
+    # '' se o snapshot esta COMPLETO e INTEGRO (todo arquivo listado existe com o tamanho e o SHA-256 registrados e nao ha
+    # arquivos a mais); caso contrario, texto com os problemas. Uma copia parcial nunca e um recuperador valido.
+    param([string]$TxDir, $Entries)
+    $problems = New-Object System.Collections.ArrayList
+    $dstRoot = Join-Path $TxDir 'scripts_old'
+    if (-not [System.IO.Directory]::Exists($dstRoot)) { return 'snapshot incompleto: pasta scripts_old ausente' }
+    $list = @($Entries)
+    if ($list.Count -eq 0) { return 'snapshot incompleto: nenhum arquivo registrado' }
+    $need = @{}
+    foreach ($e in $list) {
+        $rel = [string]$e.rel
+        $reason = Test-SafeRelativePath $rel
+        if ($reason) { [void]$problems.Add(('caminho invalido no snapshot ({0}): {1}' -f $rel, $reason)); continue }
+        $need[$rel.ToLowerInvariant()] = $true
+        $p = Join-Path $dstRoot ($rel.Replace('/', '\'))
+        if (-not [System.IO.File]::Exists($p)) { [void]$problems.Add('snapshot incompleto, arquivo ausente: ' + $rel); continue }
+        if ((New-Object System.IO.FileInfo($p)).Length -ne [long]$e.bytes) { [void]$problems.Add('snapshot divergente (tamanho): ' + $rel); continue }
+        if ((Get-FileSha256 $p) -ne [string]$e.sha256) { [void]$problems.Add('snapshot divergente (SHA-256): ' + $rel) }
+    }
+    foreach ($f in [System.IO.Directory]::GetFiles($dstRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
+        $rel = Get-RelativePath $dstRoot $f
+        if (-not $need.ContainsKey($rel.ToLowerInvariant())) { [void]$problems.Add('snapshot com arquivo extra: ' + $rel) }
+    }
+    return (@($problems) -join '; ')
+}
+
+function Write-SnapshotSums {
+    # <tx>\scripts_old.sha256 (formato "<sha256> *<caminho>", LF): permite conferir o snapshot SEM nenhum script do projeto.
+    param([string]$TxDir, $Entries)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($e in @($Entries)) { [void]$sb.Append(([string]$e.sha256) + ' *' + ([string]$e.rel) + "`n") }
+    [System.IO.File]::WriteAllText((Join-Path $TxDir 'scripts_old.sha256'), $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+}
+
 function Get-RollbackSource {
     # Caminho de um arquivo cujo SHA-256 e o do original: primeiro o rollback preservado; se faltar ou estiver
     # corrompido, extrai do backup pre-update (conferindo o hash do backup e o do arquivo).
@@ -217,11 +367,15 @@ function Invoke-TxRollback {
     $journalFile = Join-Path $TxDir 'journal.log'
     $began = @{}
     $mkdirs = New-Object System.Collections.ArrayList
+    $tmps = New-Object System.Collections.ArrayList
+    $baks = New-Object System.Collections.ArrayList
     foreach ($l in @(Read-JournalLines $journalFile)) {
         $f = $l.Split("`t")
         if ($f.Count -lt 2) { continue }
         if ($f[0] -eq 'BEGIN') { $began[$f[1]] = $true }
         elseif ($f[0] -eq 'MKDIR') { [void]$mkdirs.Add($f[1]) }
+        elseif ($f[0] -eq 'TMP') { [void]$tmps.Add($f[1]) }
+        elseif ($f[0] -eq 'BAK') { [void]$baks.Add($f[1]) }
     }
     $plan = Read-JsonFile (Join-Path $TxDir 'plan.json')
     if ($null -eq $plan) {
@@ -260,7 +414,7 @@ function Invoke-TxRollback {
                     if (($cur -ne '') -and ($cur -ne $expectedHash)) { Save-Preserved $TxDir $rel $dest }
                     $src = Get-RollbackSource $TxDir $f $state
                     Assert-DestSafe $Root $dest $rel
-                    [System.IO.File]::Copy($src, $dest, $true)
+                    Copy-FileAtomic $src $dest $before $journalFile $Root
                     if ((Get-FileSha256 $dest) -ne $before) { throw 'SHA-256 apos restaurar difere do original' }
                 }
             }
@@ -268,6 +422,22 @@ function Invoke-TxRollback {
             Invoke-FaultPoint 'rollback_after_file'
         }
         catch { [void]$failures.Add(('{0}: {1}' -f $rel, $_.Exception.Message)) }
+    }
+    # Temporarios proprios (<arquivo>.avalon_tmp_<id>, registrados no journal) que sobraram de uma queda: removidos.
+    # Copias <arquivo>.bak_<id> NUNCA sao apagadas aqui: ficam preservadas e sao apenas avisadas.
+    foreach ($t in $tmps) {
+        try {
+            $tp = Resolve-FullPath (Join-Path $Root (([string]$t).Replace('/', '\')))
+            if (([System.IO.Path]::GetFileName($tp) -like '*.avalon_tmp_*') -and (Test-PathInside $tp $Root) -and [System.IO.File]::Exists($tp) -and (-not (Test-IsReparse $tp))) {
+                Assert-DestSafe $Root $tp ([string]$t)
+                [System.IO.File]::Delete($tp)
+            }
+        }
+        catch { Write-Warn ('Nao foi possivel remover o temporario da atualizacao {0}: {1}' -f $t, $_.Exception.Message) }
+    }
+    foreach ($b in $baks) {
+        $bp2 = Join-Path $Root (([string]$b).Replace('/', '\'))
+        if ([System.IO.File]::Exists($bp2)) { Write-Warn ('Copia .bak_ preservada (nao foi apagada): ' + $b) }
     }
     # Pastas criadas pela atualizacao: removidas se vazias (nunca recursivamente).
     for ($i = $mkdirs.Count - 1; $i -ge 0; $i--) {
@@ -290,10 +460,28 @@ function Show-ManualRecovery {
     $st = Read-JsonFile (Join-Path $TxDir 'state.json')
     $bp = Get-JsonField $st 'backup_path'
     Write-Fail ('Transacao preservada em: ' + $TxDir)
+    $plan = Read-JsonFile (Join-Path $TxDir 'plan.json')
+    $hasSnap = (($null -ne $plan) -and (@($plan.PSObject.Properties.Name) -contains 'scripts_snapshot'))
+    if ($hasSnap) {
+        $why = Test-ScriptsSnapshot $TxDir @($plan.scripts_snapshot)
+        $backups = Split-Path -Parent (Split-Path -Parent $TxDir)
+        if (-not $why) {
+            Write-Fail 'RECUPERACAO INDEPENDENTE (usa os scripts preservados da transacao, nao os de scripts\):'
+            Write-Fail ('  powershell -NoProfile -ExecutionPolicy Bypass -File "{0}" -Recover -ProjectRoot "{1}" -BackupRoot "{2}"' -f (Join-Path $TxDir 'scripts_old\Apply-Update.ps1'), $ProjectRoot, $backups)
+        }
+        else {
+            Write-Fail ('O snapshot scripts_old NAO e confiavel e nao deve ser usado como recuperador: ' + $why)
+        }
+        Write-Fail 'FALLBACK MANUAL (sem depender dos scripts de scripts\): 1) confira scripts_old com a lista de hashes; 2) copie scripts_old sobre scripts\; 3) rode -Recover:'
+        Write-Fail ('  Get-ChildItem -LiteralPath "{0}" -Recurse -File | Get-FileHash -Algorithm SHA256   (compare com "{1}")' -f (Join-Path $TxDir 'scripts_old'), (Join-Path $TxDir 'scripts_old.sha256'))
+        Write-Fail ('  Copy-Item -Path "{0}\*" -Destination "{1}\scripts" -Recurse -Force' -f (Join-Path $TxDir 'scripts_old'), $ProjectRoot)
+        Write-Fail ('  powershell -NoProfile -ExecutionPolicy Bypass -File "{0}\scripts\Apply-Update.ps1" -Recover' -f $ProjectRoot)
+    }
     if ($bp) {
         Write-Fail 'Recuperacao manual a partir do backup pre-update (nada e sobrescrito):'
         Write-Fail ('  .\scripts\Restore.ps1 -Backup "{0}" -Destination C:\Dev\Avalon_recuperado' -f $bp)
-        Write-Fail '  Depois compare a pasta recuperada com o projeto e copie os arquivos necessarios. Rode -Recover novamente se quiser tentar de novo.'
+        Write-Fail ('  Se Restore.ps1 tambem estiver inutilizavel: Expand-Archive -LiteralPath "{0}" -DestinationPath C:\Dev\Avalon_recuperado   (SHA-256 esperado do ZIP: {1})' -f $bp, (Get-JsonField $st 'backup_sha256'))
+        Write-Fail '  Depois compare a pasta recuperada com o projeto e copie os arquivos necessarios (scripts\ da pasta recuperada servem para repor scripts\). Rode -Recover novamente se quiser tentar de novo.'
     }
 }
 
@@ -563,6 +751,15 @@ function Invoke-ApplyFlow {
             }
             [void]$plan.Add([pscustomobject]@{ Rel = $rel; Dest = $dest; Action = $action; Before = $before })
         }
+        if ($kind -eq 'infrastructure') {
+            # Ordem segura: Common.ps1 e, por ultimo, Apply-Update.ps1 (os que todos os outros scripts carregam).
+            $late = @('scripts/common.ps1', 'scripts/apply-update.ps1')
+            $first = @($plan | Where-Object { $late -notcontains $_.Rel.ToLowerInvariant() })
+            $last = @()
+            foreach ($lr in $late) { $last += @($plan | Where-Object { $_.Rel.ToLowerInvariant() -eq $lr }) }
+            $plan = New-Object System.Collections.ArrayList
+            foreach ($x in @($first + $last)) { [void]$plan.Add($x) }
+        }
         $nNew = @($plan | Where-Object { $_.Action -eq 'NOVO' }).Count
         $nRep = @($plan | Where-Object { $_.Action -eq 'SUBSTITUI' }).Count
         $nSame = @($plan | Where-Object { $_.Action -eq 'IGUAL' }).Count
@@ -602,11 +799,21 @@ function Invoke-ApplyFlow {
             }
             [void]$planFiles.Add([ordered]@{ rel = $p.Rel; action = $p.Action; before = [string]$p.Before; expected = [string]$expected[$p.Rel]; rollback = $rbRel })
         }
-        Write-JsonAtomic (Join-Path $txDir 'plan.json') ([ordered]@{
-                schema_version = 1; id = $txId; created = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
-                project_root = $ProjectRoot; update_id = $script:UpdateId; kind = $kind
-                zip_name = $script:ZipName; zip_sha256 = $script:ZipSha; files = @($planFiles)
-            })
+        $planObj = [ordered]@{
+            schema_version = 1; id = $txId; created = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+            project_root = $ProjectRoot; update_id = $script:UpdateId; kind = $kind
+            zip_name = $script:ZipName; zip_sha256 = $script:ZipSha; files = @($planFiles)
+        }
+        if ($kind -eq 'infrastructure') {
+            Write-Info 'Infraestrutura: preservando snapshot completo de scripts\ (scripts_old) antes de aplicar...'
+            $snapEntries = @(New-ScriptsSnapshot $txDir $ProjectRoot)
+            $why = Test-ScriptsSnapshot $txDir $snapEntries
+            if ($why) { throw ('Snapshot de scripts\ incompleto ou divergente (a atualizacao NAO foi iniciada): ' + $why) }
+            Write-SnapshotSums $txDir $snapEntries
+            $planObj['scripts_snapshot'] = @($snapEntries)
+            Write-Ok ('Snapshot de scripts\ verificado: {0} arquivo(s).' -f $snapEntries.Count)
+        }
+        Write-JsonAtomic (Join-Path $txDir 'plan.json') $planObj
         Write-Info 'Criando backup "pre-update" antes de aplicar...'
         $pre = Invoke-ProjectBackup -ProjectRoot $ProjectRoot -BackupRoot $br -Label 'pre-update'
         Write-Ok ('Backup pre-update: ' + $pre.Path)
@@ -614,6 +821,16 @@ function Invoke-ApplyFlow {
         Update-TxState $txDir @{ status = 'ready'; message = 'plano, originais e backup registrados'; backup_path = $pre.Path; backup_sha256 = $pre.Sha256 }
         Write-Info ('Transacao registrada: ' + $txDir)
         Invoke-FaultPoint 'apply_after_ready'
+        if ($kind -eq 'infrastructure') {
+            # Reverificacao a partir do que esta GRAVADO em disco (plan.json), imediatamente antes do primeiro BEGIN.
+            Invoke-FaultPoint 'snapshot_recheck' (Join-Path $txDir 'scripts_old\Common.ps1')
+            $pj = Read-JsonFile (Join-Path $txDir 'plan.json')
+            $why = 'plan.json ilegivel ou sem snapshot'
+            if (($null -ne $pj) -and (@($pj.PSObject.Properties.Name) -contains 'scripts_snapshot')) { $why = Test-ScriptsSnapshot $txDir @($pj.scripts_snapshot) }
+            if ($why) { throw ('Snapshot de scripts\ incompleto ou divergente na rechecagem (a atualizacao NAO foi iniciada): ' + $why) }
+            Update-TxState $txDir @{ scripts_snapshot = 'verified'; scripts_snapshot_files = @($pj.scripts_snapshot).Count }
+            Write-Ok 'Snapshot reverificado imediatamente antes de aplicar.'
+        }
 
         # ---- 8. Aplicacao (journal write-ahead: BEGIN antes da copia, DONE depois) ----
         $applyStarted = $true
@@ -630,7 +847,7 @@ function Invoke-ApplyFlow {
             New-DirsJournaled $p.Dest $ProjectRoot $journal
             Add-JournalLine $journal ("BEGIN`t" + $p.Rel)
             Invoke-FaultPoint 'apply_after_begin'
-            [System.IO.File]::Copy($src, $p.Dest, ($p.Action -eq 'SUBSTITUI'))
+            Copy-FileAtomic $src $p.Dest ([string]$expected[$p.Rel]) $journal $ProjectRoot
             Add-JournalLine $journal ("DONE`t" + $p.Rel)
             Invoke-FaultPoint 'apply_after_file'
         }

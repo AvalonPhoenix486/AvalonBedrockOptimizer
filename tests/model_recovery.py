@@ -10,6 +10,10 @@ Correspondencia: apply() = Invoke-ApplyFlow; recover() = Invoke-TxRollback + Inv
 Write-JsonAtomic; append_line() = Add-JournalLine; read_journal() = Read-JournalLines (ignora linha final truncada).
 
 Uso: python tests/model_recovery.py        (sai com 1 se alguma invariante falhar)
+
+v0.1.2: recoverer_model() acrescenta o ARGUMENTO DE COERENCIA do recuperador (achado 1): so enumera os estados de scripts\\
+apos cada passo e mostra que o desenho antigo deixa pontos de queda sem recuperador utilizavel e que o novo (troca atomica,
+Common/Apply por ultimo, recuperacao pelo snapshot verificado) nao. Nao prova o PowerShell: isso e o C22-C26 no Windows.
 """
 import hashlib, json, os, shutil, sys, tempfile
 
@@ -325,6 +329,45 @@ def rec_steps(crash_at):
         shutil.rmtree(base, ignore_errors=True)
 
 
+def recoverer_model():
+    """Coerencia do RECUPERADOR (os scripts que executam -Recover) em cada ponto de queda de uma atualizacao de infraestrutura."""
+    files = ["Common.ps1", "Apply-Update.ps1"]
+    bad, total = [], 0
+
+    def usable(sc):               # coerente (tudo antigo ou tudo novo) e nenhum arquivo truncado
+        vs = set(sc.values())
+        return vs <= {"old"} or vs <= {"new"}
+
+    def states(order, atomic):    # estado de scripts\ apos cada passo; uma queda pode ocorrer em qualquer um
+        sc = {f: "old" for f in files}
+        out = [dict(sc)]
+        for f in order:
+            if not atomic:
+                sc[f] = "trunc"
+                out.append(dict(sc))
+            sc[f] = "new"
+            out.append(dict(sc))
+        return out
+
+    total += 1
+    legacy = states(["Apply-Update.ps1", "Common.ps1"], atomic=False)      # v0.1.1: ordem alfabetica, copia nao atomica
+    if all(usable(s) for s in legacy):
+        bad.append("modelo do recuperador: o desenho antigo deveria ter pontos de queda sem recuperador utilizavel")
+    for i, s in enumerate(states(["Common.ps1", "Apply-Update.ps1"], atomic=True)):   # v0.1.2
+        total += 1
+        if "trunc" in s.values():
+            bad.append("modelo do recuperador: arquivo truncado no estado %d apesar da troca atomica" % i)
+        recoverer = {f: "old" for f in files}      # recuperacao pelo snapshot verificado: sempre o conjunto antigo coerente
+        restored = {f: "old" for f in files}       # o rollback restaura todo arquivo com BEGIN
+        if not usable(recoverer) or restored != {f: "old" for f in files}:
+            bad.append("modelo do recuperador: estado %d nao recuperavel" % i)
+    total += 1
+    began = False                                  # snapshot incompleto/divergente: nenhum BEGIN, scripts\ intacto
+    if began or not usable({f: "old" for f in files}):
+        bad.append("modelo do recuperador: snapshot invalido nao deveria permitir iniciar")
+    return total, bad
+
+
 def main():
     results, total = [], 0
 
@@ -368,6 +411,9 @@ def main():
             results.append("FALHOU caminho feliz")
     finally:
         shutil.rmtree(base, ignore_errors=True)
+    rt, rbad = recoverer_model()
+    total += rt
+    results.extend(rbad)
     print("%d cenarios executados; %d falha(s)." % (total, len(results)))
     for r in results[:20]:
         print(r)

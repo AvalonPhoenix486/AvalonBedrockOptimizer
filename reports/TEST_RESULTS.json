@@ -75,6 +75,20 @@
           "message": "Revisao linha a linha de Common/Restore/Apply-Update/Validate contra os 7 itens da auditoria; ajustes: -ExpectedSha256 completo obrigatorio em infraestrutura, pasta handoffs conferida contra links, -BackupRoot repassado ao Validate. Nada executado no Windows."
         }
       ]
+    },
+    {
+      "id": "sandbox-v012-implementacao-20261221",
+      "timestamp": "2026-12-21",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox",
+      "project_version": "0.1.1 (v0.1.2 em desenvolvimento, nao aprovada)",
+      "summary": {
+        "lint_ps1": "ok (9 scripts + Test-Infrastructure.ps1)",
+        "model_recovery": "357 cenarios, 0 falha(s)",
+        "windows_tests": "NAO EXECUTADO: C22-C26 pendentes"
+      },
+      "note": "Nao e teste do PowerShell. Runs anteriores preservados."
     }
   ],
   "pending_windows_tests": [
