@@ -8,7 +8,7 @@
   Cobre: links simbolicos e juncoes, destinos especiais de restauracao, ZIPs com entradas duplicadas / colisoes,
   manifestos duplicados / enormes / invalidos, queda abrupta durante a aplicacao e durante a recuperacao, falha no meio
   da restauracao, falha durante o rollback, DryRun sem residuos, rollback a partir do backup, atualizacoes que tentam
-  trocar scripts protegidos, e (C22-C30) recuperacao INDEPENDENTE de atualizacoes de infraestrutura interrompidas
+  trocar scripts protegidos, e (C22-C32) recuperacao INDEPENDENTE de atualizacoes de infraestrutura interrompidas
   (snapshot scripts_old, Common.ps1/Apply-Update.ps1 trocados por temporario, scripts truncados, fallback manual).
   Casos que dependem de link simbolico exigem Administrador ou Modo de Desenvolvedor; sem isso aparecem como SKIP
   (nao como aprovados). Juncoes nao exigem privilegio.
@@ -928,8 +928,9 @@ function Get-PrintedLines {
 
 function Invoke-PrintedRoute {
     # Executa LITERALMENTE as linhas impressas (arquivo .ps1 temporario ASCII, novo PowerShell, mesmo Invoke-Native).
-    param($Sb, [string]$Out, [string]$Tag)
+    param($Sb, [string]$Out, [string]$Tag, [int]$First = 0, [int]$Last = -1)
     $lines = @(Get-PrintedLines $Out $Tag)
+    if (($Last -ge 0) -and ($lines.Count -gt $Last)) { $lines = @($lines[$First..$Last]) }
     if ($lines.Count -eq 0) { return [pscustomobject]@{ Code = -2; Out = ('nenhuma linha ' + $Tag + ' na saida'); Lines = @() } }
     $f = Join-Path $Sb.Root ('rota_' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.ps1')
     $body = "`$ErrorActionPreference = 'Stop'`r`n" + ($lines -join "`r`n") + "`r`nexit `$LASTEXITCODE`r`n"
@@ -985,6 +986,15 @@ Invoke-Case 'C26-infra-fallback-manual' 'Infra: comando independente impresso e 
             if (@(Get-PrintedLines $r.Out 'PS-A').Count -lt 5) { $bad += 'A: faltam linhas PS-A' }
             if (@(Get-PrintedLines $r.Out 'PS-B').Count -lt 5) { $bad += 'A: faltam linhas PS-B' }
             if (@(Get-ChildItem -LiteralPath $txDir -Filter 'RECUPERACAO_MANUAL_*.txt' -File).Count -ne 1) { $bad += 'A: esperado 1 RECUPERACAO_MANUAL_*.txt na transacao' }
+            else {
+                # comandos longos: o que foi impresso na tela (saida redirecionada) tem de ser IDENTICO ao arquivo gravado
+                $ft = [System.IO.File]::ReadAllText(@(Get-ChildItem -LiteralPath $txDir -Filter 'RECUPERACAO_MANUAL_*.txt' -File)[0].FullName)
+                foreach ($tg in @('PS-A', 'PS-B')) {
+                    if ((@(Get-PrintedLines $ft $tg) -join "`n") -ne (@(Get-PrintedLines $r.Out $tg) -join "`n")) { $bad += ('A: linhas ' + $tg + ' da tela diferem do arquivo (quebra/truncamento da saida?)') }
+                }
+                $maxLen = (@(Get-PrintedLines $ft 'PS-A') | Measure-Object -Property Length -Maximum).Maximum
+                Write-Info ('C26: maior linha PS-A = {0} caracteres' -f $maxLen)
+            }
         }
     }
     finally { Remove-Sandbox $sb }
@@ -1292,6 +1302,81 @@ Invoke-Case 'C30-infra-evidencias-repetidas' 'Infra: fallback repetido nunca sob
         }
     }
     finally { Remove-Sandbox $sb }
+    Assert-That ($bad.Count -eq 0) ($bad -join ' | ')
+}
+
+Invoke-Case 'C31-infra-fallback-interrompido' 'Infra: fallback PS-A interrompido entre os dois Directory.Move (scripts\ ausente): reexecutar o comando falha sem alterar nada; so os 2 ultimos comandos concluem' {
+    $bad = @()
+    $sb = New-Sandbox
+    try {
+        Add-UserData $sb
+        $before = Get-Tree $sb.Proj
+        $r = Invoke-ApplyInfra $sb (New-FallbackZip $sb 'infra_w') 'rollback_file:1:throw'
+        if ($r.Code -ne 3) { $bad += ('esperado exit 3, obteve ' + $r.Code) }
+        else {
+            $txDir = @(Get-TxInfo $sb)[0].Dir
+            $damaged = Join-Path $sb.Proj 'scripts\Common.ps1'
+            Set-FileLen $damaged 200
+            $damagedHash = Get-FileSha256 $damaged
+            $lines = @(Get-PrintedLines $r.Out 'PS-A')
+            if ($lines.Count -ne 6) { $bad += ('PS-A deveria ter 6 comandos, tem ' + $lines.Count) }
+            else {
+                # "queda" logo depois do 1o Directory.Move: executa so os comandos 1-4
+                $p1 = Invoke-PrintedRoute $sb $r.Out 'PS-A' 0 3
+                if ($p1.Code -ne 0) { $bad += ('comandos 1-4 falharam (exit {0}): {1}' -f $p1.Code, $p1.Out) }
+                if ([System.IO.Directory]::Exists((Join-Path $sb.Proj 'scripts'))) { $bad += 'apos o comando 4, scripts\ deveria ter sido renomeada (janela entre os dois Move)' }
+                $stg = @(Get-ChildItem -LiteralPath $sb.Proj -Directory -Filter 'scripts.restore_*')
+                $ev = @(Get-ChildItem -LiteralPath $sb.Proj -Directory -Filter 'scripts.evidencia_*')
+                if (($stg.Count -ne 1) -or ($ev.Count -ne 1)) { $bad += 'esperados 1 staging e 1 evidencia na janela' }
+                else {
+                    $stgTree = Get-Tree $stg[0].FullName
+                    $evTree = Get-Tree $ev[0].FullName
+                    if ((Get-FileSha256 (Join-Path $ev[0].FullName 'Common.ps1')) -ne $damagedHash) { $bad += 'a evidencia deveria conter o Common.ps1 truncado' }
+                    # reexecutar do inicio na janela: tem de falhar (staging existe) sem alterar staging nem evidencia
+                    $again = Invoke-PrintedRoute $sb $r.Out 'PS-A'
+                    if ($again.Code -eq 0) { $bad += 'reexecutar PS-A inteiro na janela deveria falhar' }
+                    if ((Compare-Tree $stgTree (Get-Tree $stg[0].FullName)).Count -gt 0) { $bad += 'a reexecucao alterou o staging' }
+                    if ((Compare-Tree $evTree (Get-Tree $ev[0].FullName)).Count -gt 0) { $bad += 'a reexecucao alterou a evidencia' }
+                    if ([System.IO.Directory]::Exists((Join-Path $sb.Proj 'scripts'))) { $bad += 'a reexecucao nao deveria recriar scripts\' }
+                    # instrucao impressa: repetir so os comandos 5 e 6
+                    $p2 = Invoke-PrintedRoute $sb $r.Out 'PS-A' 4 5
+                    if ($p2.Code -ne 0) { $bad += ('comandos 5-6 falharam (exit {0}): {1}' -f $p2.Code, $p2.Out) }
+                    $diff = Compare-Tree $before (Get-TreeCore $sb.Proj)
+                    if ($diff.Count -gt 0) { $bad += ('arvore nao restaurada: ' + ($diff -join '; ')) }
+                    $st = Read-JsonFile (Join-Path $txDir 'state.json')
+                    if ([string]$st.status -ne 'rolled_back') { $bad += ('transacao deveria ficar rolled_back, esta ' + $st.status) }
+                    if ((Compare-Tree $evTree (Get-Tree $ev[0].FullName)).Count -gt 0) { $bad += 'a evidencia mudou ao concluir' }
+                }
+            }
+        }
+    }
+    finally { Remove-Sandbox $sb }
+    Assert-That ($bad.Count -eq 0) ($bad -join ' | ')
+}
+
+Invoke-Case 'C32-infra-arquivo-bloqueado' 'Infra: File.Replace falha com arquivo bloqueado (inclusive o proprio Apply-Update.ps1) -> exit 2, rollback completo, sem temporarios, arvore intacta' {
+    $bad = @()
+    foreach ($lockName in @('Backup.ps1', 'Apply-Update.ps1')) {
+        $sb = New-Sandbox
+        try {
+            Add-UserData $sb
+            $before = Get-Tree $sb.Proj
+            $zip = New-InfraTestZip $sb 'infra_l' @('Backup.ps1', 'Common.ps1', 'Apply-Update.ps1')
+            $lock = New-Object System.IO.FileStream((Join-Path $sb.Proj ('scripts\' + $lockName)), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+            try { $r = Invoke-ApplyInfra $sb $zip }
+            finally { $lock.Dispose() }
+            if ($r.Code -ne 2) { $bad += ('{0}: esperado exit 2 (revertido), obteve {1}: {2}' -f $lockName, $r.Code, $r.Out); continue }
+            $diff = Compare-Tree $before (Get-TreeCore $sb.Proj)
+            if ($diff.Count -gt 0) { $bad += ('{0}: arvore nao restaurada: {1}' -f $lockName, ($diff -join '; ')) }
+            if (@(Get-LeftoverFiles $sb.Proj '*.avalon_tmp_*').Count -gt 0) { $bad += ('{0}: sobrou temporario da atualizacao' -f $lockName) }
+            $tx = @(Get-TxInfo $sb)
+            if (($tx.Count -ne 1) -or ($tx[0].Status -ne 'rolled_back')) { $bad += ('{0}: esperava 1 transacao rolled_back' -f $lockName) }
+            if (@(Get-PreUpdateBackups $sb).Count -ne 1) { $bad += ('{0}: backup pre-update deveria estar preservado' -f $lockName) }
+            $v = Invoke-Tool $sb 'Validate.ps1'
+            if ($v.Code -ne 0) { $bad += ('{0}: Validate falhou apos o rollback: {1}' -f $lockName, $v.Out) }
+        }
+        finally { Remove-Sandbox $sb }
+    }
     Assert-That ($bad.Count -eq 0) ($bad -join ' | ')
 }
 
