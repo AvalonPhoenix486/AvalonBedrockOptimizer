@@ -89,11 +89,26 @@
         "windows_tests": "NAO EXECUTADO: C22-C26 pendentes"
       },
       "note": "Nao e teste do PowerShell. Runs anteriores preservados."
+    },
+    {
+      "id": "sandbox-v012-ordem04-20261222",
+      "timestamp": "2026-12-22",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox",
+      "project_version": "0.1.1 (v0.1.2 em desenvolvimento, nao aprovada)",
+      "summary": {
+        "lint_ps1": "ok (8 scripts + Test-Infrastructure.ps1)",
+        "model_recovery": "363 cenarios, 0 falha(s) (inclui modelo de classificacao da verificacao pos-recuperacao)",
+        "windows_tests": "NAO EXECUTADO: C22-C30 pendentes (C26 reescrito; C27-C30 novos)"
+      },
+      "note": "Nao e teste do PowerShell. Runs anteriores preservados."
     }
   ],
   "pending_windows_tests": [
     "TUDO abaixo exige Windows PowerShell 5.1 e AINDA NAO foi executado:",
     ".\\tests\\Test-Infrastructure.ps1 -WriteReport (21 casos C01-C21; SKIP nos de link simbolico sem Administrador/Modo de Desenvolvedor NAO conta como aprovado)",
+    "v0.1.2 ORDEM 04: C22-C30 (recuperacao independente; exit 4 por scripts\\ divergente; fallback seguro PS-A/PS-B executado literalmente; evidencias preservadas) - nunca executados",
     "Setup.cmd / Setup.ps1 sem erro; Validate.ps1 passa (parser real do PowerShell)",
     "Backup.ps1 (ZIP + .sha256 + backups.csv; juncao/link ignorados e registrados em .skipped.txt); Restore.ps1 restaura identico em pasta nova",
     "Checkpoint.ps1 (commit + tag cp-0000 + ZIP) e Create-Handoff.ps1",

@@ -23,7 +23,10 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File "<tx>\scripts_old\Apply-Update.ps1" -Recover -ProjectRoot "<projeto>" -BackupRoot "<backups>"
   (a partir de scripts_old o -ProjectRoot e obrigatorio e o snapshot e reverificado antes de carregar qualquer codigo dele).
   Codigos de saida: 0 sucesso; 1 rejeitado/erro SEM alterar o projeto; 2 falhou apos alterar (rollback concluido);
-  3 rollback incompleto (siga as instrucoes na tela).
+  3 rollback incompleto (siga as instrucoes na tela);
+  4 TRANSACAO recuperada, mas scripts\ NAO esta identica ao snapshot (restauracao integral da infraestrutura NAO
+  confirmada): nada foi sobrescrito, os arquivos divergentes foram copiados para <tx>\scripts_divergentes_* e a tela
+  mostra o fallback seguro (a pasta scripts\ atual e preservada como scripts.evidencia_*, nunca apagada).
 .PARAMETER ExpectedSha256
   SHA-256 completo do ZIP informado por outro canal (o chat com o Claude). Sem ele, o script pede os 8 primeiros
   caracteres. O hash dentro do ZIP NAO autentica a origem do pacote.
@@ -65,7 +68,7 @@ if ((Split-Path -Leaf $PSScriptRoot) -ieq 'scripts_old') {
             if (-not ($sl -match '^([0-9a-f]{64}) \*(.+)$')) { [void]$snapProblems.Add('linha invalida em scripts_old.sha256'); continue }
             $wantHash = $Matches[1]
             $relName = $Matches[2]
-            $listed[$relName.ToLowerInvariant()] = $true
+            $listed[$relName.ToLowerInvariant()] = $wantHash
             $fp = Join-Path $PSScriptRoot ($relName.Replace('/', '\'))
             if (-not [System.IO.File]::Exists($fp)) { [void]$snapProblems.Add('snapshot incompleto, ausente: ' + $relName); continue }
             $shaAlg = [System.Security.Cryptography.SHA256]::Create()
@@ -77,6 +80,27 @@ if ((Split-Path -Leaf $PSScriptRoot) -ieq 'scripts_old') {
         foreach ($ef in [System.IO.Directory]::GetFiles($PSScriptRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
             $er = $ef.Substring($PSScriptRoot.Length + 1).Replace('\', '/')
             if (-not $listed.ContainsKey($er.ToLowerInvariant())) { [void]$snapProblems.Add('arquivo extra no snapshot: ' + $er) }
+        }
+        # Cruza com o plan.json (so .NET + ConvertFrom-Json): se legivel, deve descrever exatamente os mesmos hashes;
+        # se ausente/ilegivel, avisa e segue apenas com scripts_old.sha256 (que ja foi conferido acima).
+        $planFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'plan.json'
+        $planSnap = $null
+        $planRead = $false
+        if ([System.IO.File]::Exists($planFile)) {
+            try { $planSnap = [System.IO.File]::ReadAllText($planFile) | ConvertFrom-Json; $planRead = $true } catch { $planRead = $false }
+        }
+        if (-not $planRead) { Write-Host '[AVISO] plan.json ausente ou ilegivel: hashes nao cruzados com o plano (snapshot validado apenas por scripts_old.sha256).' -ForegroundColor Yellow }
+        else {
+            $pe = @($planSnap.scripts_snapshot)
+            if (($pe.Count -eq 0) -or ($null -eq $pe[0])) { [void]$snapProblems.Add('plan.json legivel mas sem scripts_snapshot (inconsistente com scripts_old)') }
+            else {
+                if ($pe.Count -ne $listed.Count) { [void]$snapProblems.Add('plan.json e scripts_old.sha256 listam quantidades diferentes de arquivos') }
+                foreach ($pr in $pe) {
+                    $pk = ([string]$pr.rel).ToLowerInvariant()
+                    if (-not $listed.ContainsKey($pk)) { [void]$snapProblems.Add('plan.json lista e scripts_old.sha256 nao: ' + [string]$pr.rel) }
+                    elseif ($listed[$pk] -ne [string]$pr.sha256) { [void]$snapProblems.Add('hash do plan.json difere de scripts_old.sha256: ' + [string]$pr.rel) }
+                }
+            }
         }
     }
     if ($snapProblems.Count -gt 0) {
@@ -266,6 +290,7 @@ function New-ScriptsSnapshot {
     # Copia scripts\ INTEIRO (recursivo, sem links) para <tx>\scripts_old e devolve as entradas {rel, sha256, bytes}
     # (hash calculado na ORIGEM). Nao confere o resultado: quem chama usa Test-ScriptsSnapshot.
     param([string]$TxDir, [string]$Root)
+    $script:SnapshotSkipped = @()
     $srcRoot = Join-Path $Root 'scripts'
     Assert-NotReparse $srcRoot 'A pasta scripts'
     $dstRoot = Join-Path $TxDir 'scripts_old'
@@ -283,6 +308,9 @@ function New-ScriptsSnapshot {
         foreach ($f in [System.IO.Directory]::GetFiles($d)) {
             if (Test-IsReparse $f) { throw ('Link dentro de scripts\ (snapshot recusado): ' + $f) }
             $rel = Get-RelativePath $srcRoot $f
+            # Sobras de atualizacoes interrompidas nao entram no snapshot (ele e um recuperador, nao um arquivo morto);
+            # continuam em scripts\ (nada e apagado) e no backup ZIP pre-update.
+            if (Test-ResidueName ([System.IO.Path]::GetFileName($f))) { $script:SnapshotSkipped += $rel; continue }
             $dst = Join-Path $dstRoot ($rel.Replace('/', '\'))
             $dstDir = Split-Path -Parent $dst
             if (-not [System.IO.Directory]::Exists($dstDir)) { [void][System.IO.Directory]::CreateDirectory($dstDir) }
@@ -313,7 +341,7 @@ function Test-ScriptsSnapshot {
         $need[$rel.ToLowerInvariant()] = $true
         $p = Join-Path $dstRoot ($rel.Replace('/', '\'))
         if (-not [System.IO.File]::Exists($p)) { [void]$problems.Add('snapshot incompleto, arquivo ausente: ' + $rel); continue }
-        if ((New-Object System.IO.FileInfo($p)).Length -ne [long]$e.bytes) { [void]$problems.Add('snapshot divergente (tamanho): ' + $rel); continue }
+        if ((@($e.PSObject.Properties.Name) -contains 'bytes') -and ((New-Object System.IO.FileInfo($p)).Length -ne [long]$e.bytes)) { [void]$problems.Add('snapshot divergente (tamanho): ' + $rel); continue }
         if ((Get-FileSha256 $p) -ne [string]$e.sha256) { [void]$problems.Add('snapshot divergente (SHA-256): ' + $rel) }
     }
     foreach ($f in [System.IO.Directory]::GetFiles($dstRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
@@ -329,6 +357,223 @@ function Write-SnapshotSums {
     $sb = New-Object System.Text.StringBuilder
     foreach ($e in @($Entries)) { [void]$sb.Append(([string]$e.sha256) + ' *' + ([string]$e.rel) + "`n") }
     [System.IO.File]::WriteAllText((Join-Path $TxDir 'scripts_old.sha256'), $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function ConvertTo-PsLiteral {
+    # Texto entre aspas simples, pronto para colar no PowerShell (apostrofo duplicado).
+    param([string]$Text)
+    return ("'" + $Text.Replace("'", "''") + "'")
+}
+
+function Test-ResidueName {
+    # Sobras de atualizacao interrompida (<arq>.avalon_tmp_<id>, <arq>.bak_<id>): ficam FORA do snapshot e nao contam
+    # como divergencia de scripts\ (nunca sao apagadas automaticamente; o backup pre-update as inclui).
+    param([string]$Name)
+    return (($Name -match '\.avalon_tmp_[0-9a-f]{8}$') -or ($Name -match '\.bak_[0-9a-f]{8}$'))
+}
+
+function Read-SnapshotSums {
+    # scripts_old.sha256 -> Map (caminho minusculo -> {rel, sha256}) e Problem ('' se ok). NAO depende do plan.json.
+    param([string]$TxDir)
+    $map = @{}
+    $problem = ''
+    $f = Join-Path $TxDir 'scripts_old.sha256'
+    if (-not [System.IO.File]::Exists($f)) { return [pscustomobject]@{ Map = $map; Problem = 'scripts_old.sha256 ausente' } }
+    foreach ($l in [System.IO.File]::ReadAllLines($f)) {
+        if (-not $l.Trim()) { continue }
+        if (-not ($l -match '^([0-9a-f]{64}) \*(.+)$')) { $problem = 'linha invalida em scripts_old.sha256'; continue }
+        $map[$Matches[2].ToLowerInvariant()] = [pscustomobject]@{ rel = $Matches[2]; sha256 = $Matches[1] }
+    }
+    return [pscustomobject]@{ Map = $map; Problem = $problem }
+}
+
+function Test-SnapshotRecords {
+    # Cruza os hashes do plan.json com scripts_old.sha256 (devem descrever exatamente o mesmo conjunto). '' = coerentes.
+    param([string]$TxDir, $PlanEntries)
+    $s = Read-SnapshotSums $TxDir
+    if ($s.Problem) { return $s.Problem }
+    $problems = New-Object System.Collections.ArrayList
+    $seen = @{}
+    foreach ($e in @($PlanEntries)) {
+        $k = ([string]$e.rel).ToLowerInvariant()
+        $seen[$k] = $true
+        if (-not $s.Map.ContainsKey($k)) { [void]$problems.Add('plan.json lista e scripts_old.sha256 nao: ' + $e.rel); continue }
+        if ([string]$s.Map[$k].sha256 -ne [string]$e.sha256) { [void]$problems.Add('hash do plan.json difere de scripts_old.sha256: ' + $e.rel) }
+    }
+    foreach ($k in @($s.Map.Keys)) { if (-not $seen.ContainsKey($k)) { [void]$problems.Add('scripts_old.sha256 lista e plan.json nao: ' + $s.Map[$k].rel) } }
+    return (@($problems) -join '; ')
+}
+
+function Get-SnapshotTrust {
+    # Decide se scripts_old\ pode servir de recuperador SEM depender do plan.json (a fonte e scripts_old.sha256).
+    # Se o plan.json existir e for legivel, os hashes sao cruzados; se estiver ausente/ilegivel, so uma observacao.
+    param([string]$TxDir)
+    $notes = New-Object System.Collections.ArrayList
+    $s = Read-SnapshotSums $TxDir
+    if ($s.Problem) { return [pscustomobject]@{ Ok = $false; Entries = @(); Notes = @(); Why = [string]$s.Problem } }
+    $entries = @($s.Map.Values | Sort-Object { $_.rel })
+    $why = Test-ScriptsSnapshot $TxDir $entries
+    if ($why) { return [pscustomobject]@{ Ok = $false; Entries = @(); Notes = @(); Why = $why } }
+    $plan = Read-JsonFile (Join-Path $TxDir 'plan.json')
+    if ($null -eq $plan) { [void]$notes.Add('plan.json ausente ou ilegivel: verificacao cruzada dos hashes nao realizada (o snapshot foi validado por scripts_old.sha256).') }
+    elseif (@($plan.PSObject.Properties.Name) -notcontains 'scripts_snapshot') { return [pscustomobject]@{ Ok = $false; Entries = @(); Notes = @(); Why = 'plan.json sem scripts_snapshot (inconsistente com scripts_old)' } }
+    else {
+        $x = Test-SnapshotRecords $TxDir @($plan.scripts_snapshot)
+        if ($x) { return [pscustomobject]@{ Ok = $false; Entries = @(); Notes = @(); Why = $x } }
+    }
+    return [pscustomobject]@{ Ok = $true; Entries = $entries; Notes = @($notes); Why = '' }
+}
+
+function Test-ScriptsTree {
+    # Compara scripts\ do projeto com o snapshot. SOMENTE LEITURA. Diffs = {Kind, Rel} de divergencias reais (ausente,
+    # divergente, extra, link); Residues = sobras *.avalon_tmp_* / *.bak_* (evidencia preservada, nao e divergencia).
+    param([string]$Root, $Entries)
+    $diffs = New-Object System.Collections.ArrayList
+    $residues = New-Object System.Collections.ArrayList
+    $srcRoot = Join-Path $Root 'scripts'
+    $want = @{}
+    foreach ($e in @($Entries)) { $want[([string]$e.rel).ToLowerInvariant()] = $e }
+    $found = @{}
+    if (-not [System.IO.Directory]::Exists($srcRoot)) {
+        [void]$diffs.Add([pscustomobject]@{ Kind = 'ausente'; Rel = '(pasta scripts\ inteira)' })
+        return [pscustomobject]@{ Diffs = @($diffs); Residues = @() }
+    }
+    $stack = New-Object System.Collections.Stack
+    $stack.Push($srcRoot)
+    while ($stack.Count -gt 0) {
+        $d = [string]$stack.Pop()
+        foreach ($sub in [System.IO.Directory]::GetDirectories($d)) {
+            if (Test-IsReparse $sub) { [void]$diffs.Add([pscustomobject]@{ Kind = 'link'; Rel = (Get-RelativePath $srcRoot $sub) }); continue }
+            $stack.Push($sub)
+        }
+        foreach ($f in [System.IO.Directory]::GetFiles($d)) {
+            $rel = Get-RelativePath $srcRoot $f
+            $k = $rel.ToLowerInvariant()
+            if (Test-IsReparse $f) { [void]$diffs.Add([pscustomobject]@{ Kind = 'link'; Rel = $rel }); continue }
+            if ($want.ContainsKey($k)) {
+                $found[$k] = $true
+                if ((Get-FileSha256 $f) -ne [string]$want[$k].sha256) { [void]$diffs.Add([pscustomobject]@{ Kind = 'divergente'; Rel = $rel }) }
+            }
+            elseif (Test-ResidueName ([System.IO.Path]::GetFileName($f))) { [void]$residues.Add($rel) }
+            else { [void]$diffs.Add([pscustomobject]@{ Kind = 'extra'; Rel = $rel }) }
+        }
+    }
+    foreach ($k in @($want.Keys)) { if (-not $found.ContainsKey($k)) { [void]$diffs.Add([pscustomobject]@{ Kind = 'ausente'; Rel = [string]$want[$k].rel }) } }
+    return [pscustomobject]@{ Diffs = @($diffs); Residues = @($residues) }
+}
+
+function Save-DivergentCopies {
+    # Copia (nunca sobrescreve) os arquivos divergentes/extras de scripts\ para <tx>\scripts_divergentes_<ts>_<id>\.
+    param([string]$TxDir, [string]$Root, [string[]]$Rels)
+    $dir = Join-Path $TxDir ('scripts_divergentes_' + (Get-Date).ToString('yyyyMMdd_HHmmss') + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+    [void][System.IO.Directory]::CreateDirectory($dir)
+    foreach ($r in $Rels) {
+        try {
+            $src = Join-Path $Root ('scripts\' + $r.Replace('/', '\'))
+            if (-not [System.IO.File]::Exists($src)) { continue }
+            $dst = Join-Path $dir ($r.Replace('/', '\'))
+            $dd = Split-Path -Parent $dst
+            if (-not [System.IO.Directory]::Exists($dd)) { [void][System.IO.Directory]::CreateDirectory($dd) }
+            Copy-FileDurable $src $dst
+        }
+        catch { Write-Warn ('Nao foi possivel preservar a copia de {0}: {1}' -f $r, $_.Exception.Message) }
+    }
+    return $dir
+}
+
+function Get-VerifyCommand {
+    # Comando de UMA linha que confere uma pasta contra a lista de hashes (arquivo a arquivo e contagem, inclusive ocultos).
+    param([string]$Dir, [string]$Sums)
+    $d = ConvertTo-PsLiteral $Dir
+    $s = ConvertTo-PsLiteral $Sums
+    return ('$bad = @(foreach ($l in Get-Content -LiteralPath ' + $s + ') { if ($l -match ''^([0-9a-f]{64}) \*(.+)$'') { $f = Join-Path ' + $d + ' $Matches[2]; if ((-not (Test-Path -LiteralPath $f)) -or ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $Matches[1])) { $Matches[2] } } }); $n = @(Get-ChildItem -LiteralPath ' + $d + ' -Recurse -File -Force).Count; if (($bad.Count -gt 0) -or ($n -ne @(Get-Content -LiteralPath ' + $s + ').Count)) { throw (''snapshot invalido ou incompleto: '' + ($bad -join '', '')) }; ''snapshot OK: '' + $n + '' arquivo(s)''')
+}
+
+function Show-ScriptsRestoreGuide {
+    # Passos MANUAIS e reproduziveis para repor scripts\ por inteiro. Nada e sobrescrito: o conteudo novo e preparado em uma
+    # pasta de staging com nome exclusivo e VERIFICADO; a pasta scripts\ atual e PRESERVADA por renomeacao
+    # (scripts.evidencia_<id>, Directory.Move recusa destino existente) e so entao o staging vira scripts\. Cada linha
+    # "PS-A>" / "PS-B>" e um comando independente. As linhas tambem vao para <tx>\RECUPERACAO_MANUAL_<id>.txt.
+    param([string]$TxDir, $Trust, [string]$BackupPath, [string]$BackupSha)
+    $x = (Get-Date).ToString('yyyyMMdd_HHmmss') + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6)
+    $proj = $ProjectRoot
+    $br = Split-Path -Parent (Split-Path -Parent $TxDir)
+    $scr = Join-Path $proj 'scripts'
+    $ev = Join-Path $proj ('scripts.evidencia_' + $x)
+    $recover = 'powershell -NoProfile -ExecutionPolicy Bypass -File ' + (ConvertTo-PsLiteral (Join-Path $scr 'Apply-Update.ps1')) + ' -Recover -ProjectRoot ' + (ConvertTo-PsLiteral $proj) + ' -BackupRoot ' + (ConvertTo-PsLiteral $br)
+    $mvEv = '[System.IO.Directory]::Move(' + (ConvertTo-PsLiteral $scr) + ', ' + (ConvertTo-PsLiteral $ev) + ')'
+    $out = New-Object System.Collections.ArrayList
+    Write-Fail 'FALLBACK MANUAL SEGURO para repor scripts\ (nada e sobrescrito; a pasta scripts\ atual fica preservada como scripts.evidencia_<id>):'
+    if (($null -ne $Trust) -and $Trust.Ok) {
+        $old = Join-Path $TxDir 'scripts_old'
+        $sums = Join-Path $TxDir 'scripts_old.sha256'
+        $stgA = Join-Path $proj ('scripts.restore_' + $x + '_a')
+        $a = @(
+            (Get-VerifyCommand $old $sums),
+            ('if (Test-Path -LiteralPath ' + (ConvertTo-PsLiteral $stgA) + ') { throw ''ja existe: staging'' }; Copy-Item -LiteralPath ' + (ConvertTo-PsLiteral $old) + ' -Destination ' + (ConvertTo-PsLiteral $stgA) + ' -Recurse -Force'),
+            (Get-VerifyCommand $stgA $sums),
+            $mvEv,
+            ('[System.IO.Directory]::Move(' + (ConvertTo-PsLiteral $stgA) + ', ' + (ConvertTo-PsLiteral $scr) + ')'),
+            $recover
+        )
+        Write-Fail 'ROTA A (preferida) - a partir do snapshot scripts_old: confere, copia para staging, confere a copia, preserva scripts\ atual, promove o staging, roda -Recover:'
+        foreach ($c in $a) { Write-Fail ('  PS-A> ' + $c); [void]$out.Add('PS-A> ' + $c) }
+    }
+    if ($BackupPath) {
+        $exp = Join-Path $br ('recuperado_' + $x)
+        $stgB = Join-Path $proj ('scripts.restore_' + $x + '_b')
+        $b = @()
+        if ($BackupSha) { $b += ('if ((Get-FileHash -LiteralPath ' + (ConvertTo-PsLiteral $BackupPath) + ' -Algorithm SHA256).Hash -ne ' + (ConvertTo-PsLiteral $BackupSha) + ') { throw ''o ZIP do backup nao confere com o SHA-256 registrado'' }') }
+        $b += ('if (Test-Path -LiteralPath ' + (ConvertTo-PsLiteral $exp) + ') { throw ''ja existe: pasta de extracao'' }; Expand-Archive -LiteralPath ' + (ConvertTo-PsLiteral $BackupPath) + ' -DestinationPath ' + (ConvertTo-PsLiteral $exp))
+        $b += ('if (Test-Path -LiteralPath ' + (ConvertTo-PsLiteral $stgB) + ') { throw ''ja existe: staging'' }; Copy-Item -LiteralPath ' + (ConvertTo-PsLiteral (Join-Path $exp 'scripts')) + ' -Destination ' + (ConvertTo-PsLiteral $stgB) + ' -Recurse -Force')
+        $b += ('if (-not ((Test-Path -LiteralPath ' + (ConvertTo-PsLiteral (Join-Path $stgB 'Common.ps1')) + ') -and (Test-Path -LiteralPath ' + (ConvertTo-PsLiteral (Join-Path $stgB 'Apply-Update.ps1')) + '))) { throw ''scripts do backup incompletos'' }')
+        $b += $mvEv
+        $b += ('[System.IO.Directory]::Move(' + (ConvertTo-PsLiteral $stgB) + ', ' + (ConvertTo-PsLiteral $scr) + ')')
+        $b += $recover
+        Write-Fail 'ROTA B (se scripts_old nao for confiavel) - a partir do backup pre-update (SHA-256 do ZIP conferido; o conteudo extraido NAO tem lista de hashes propria):'
+        foreach ($c in $b) { Write-Fail ('  PS-B> ' + $c); [void]$out.Add('PS-B> ' + $c) }
+    }
+    Write-Fail 'Se algum passo falhar, nada foi sobrescrito: corrija a causa (arquivo aberto, permissao) e repita; os nomes scripts.restore_* e scripts.evidencia_* nunca sao reutilizados. Se scripts\ nao existir mais (queda entre os dois ultimos passos antes do -Recover), execute apenas o comando que move o staging ja verificado para scripts\ e depois o -Recover.'
+    try {
+        $txt = Join-Path $TxDir ('RECUPERACAO_MANUAL_' + $x + '.txt')
+        [System.IO.File]::WriteAllText($txt, (@($out) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        Write-Fail ('  (os mesmos comandos estao em: ' + $txt + ')')
+    }
+    catch { Write-Warn ('Nao foi possivel gravar o arquivo de instrucoes: ' + $_.Exception.Message) }
+}
+
+function Invoke-ScriptsVerification {
+    # Apos o rollback de uma transacao que ALTEROU o projeto: confere scripts\ contra o snapshot (somente leitura).
+    # Recuperar a TRANSACAO (arquivos do plano) nao prova restaurar a INFRAESTRUTURA inteira: arquivos fora do plano
+    # podem estar danificados. Nada e sobrescrito aqui. Devolve 'sem-snapshot', 'identica', 'divergente' ou 'nao-verificada'.
+    param([string]$TxDir)
+    $hasSnap = ([System.IO.Directory]::Exists((Join-Path $TxDir 'scripts_old')) -or [System.IO.File]::Exists((Join-Path $TxDir 'scripts_old.sha256')))
+    if (-not $hasSnap) { return 'sem-snapshot' }
+    $trust = Get-SnapshotTrust $TxDir
+    if (-not $trust.Ok) {
+        Write-Warn ('Restauracao INTEGRAL de scripts\ NAO verificada: snapshot nao confiavel (' + $trust.Why + ').')
+        Update-TxState $TxDir @{ scripts_tree = 'nao-verificada'; scripts_tree_note = [string]$trust.Why }
+        return 'nao-verificada'
+    }
+    $r = Test-ScriptsTree $ProjectRoot $trust.Entries
+    foreach ($n in @($r.Residues)) { Write-Info ('Sobra preservada (nao apagada; fora do snapshot): scripts\' + $n) }
+    if (@($r.Diffs).Count -eq 0) {
+        Update-TxState $TxDir @{ scripts_tree = 'identica'; scripts_tree_note = '' }
+        Write-Ok 'scripts\ identica ao snapshot: restauracao integral da infraestrutura confirmada.'
+        return 'identica'
+    }
+    $rels = @()
+    $lines = @()
+    foreach ($df in @($r.Diffs)) { $rels += [string]$df.Rel; $lines += ('{0}: {1}' -f $df.Kind, $df.Rel) }
+    $ev = Save-DivergentCopies $TxDir $ProjectRoot $rels
+    Write-Warn 'TRANSACAO recuperada (arquivos do plano restaurados), mas a INFRAESTRUTURA NAO esta integralmente restaurada: scripts\ difere do snapshot.'
+    foreach ($l in $lines) { Write-Warn ('  scripts\ ' + $l) }
+    Write-Warn ('Nada foi sobrescrito. Copia dos arquivos divergentes/extras preservada em: ' + $ev)
+    Write-Warn 'Para repor scripts\ por inteiro (preservando o estado atual), use o fallback seguro abaixo.'
+    $st = Read-JsonFile (Join-Path $TxDir 'state.json')
+    Show-ScriptsRestoreGuide $TxDir $trust (Get-JsonField $st 'backup_path') (Get-JsonField $st 'backup_sha256')
+    Update-TxState $TxDir @{ scripts_tree = 'divergente'; scripts_tree_note = ((@($lines) | Select-Object -First 50) -join ' | '); scripts_tree_evidence = $ev }
+    return 'divergente'
 }
 
 function Get-RollbackSource {
@@ -459,29 +704,26 @@ function Show-ManualRecovery {
     param([string]$TxDir)
     $st = Read-JsonFile (Join-Path $TxDir 'state.json')
     $bp = Get-JsonField $st 'backup_path'
+    $bsha = Get-JsonField $st 'backup_sha256'
     Write-Fail ('Transacao preservada em: ' + $TxDir)
-    $plan = Read-JsonFile (Join-Path $TxDir 'plan.json')
-    $hasSnap = (($null -ne $plan) -and (@($plan.PSObject.Properties.Name) -contains 'scripts_snapshot'))
-    if ($hasSnap) {
-        $why = Test-ScriptsSnapshot $TxDir @($plan.scripts_snapshot)
-        $backups = Split-Path -Parent (Split-Path -Parent $TxDir)
-        if (-not $why) {
+    # A decisao de orientar a recuperacao NAO depende do plan.json: o snapshot e validado por scripts_old.sha256
+    # (e cruzado com o plano apenas quando este for legivel).
+    $trust = $null
+    if ([System.IO.Directory]::Exists((Join-Path $TxDir 'scripts_old')) -or [System.IO.File]::Exists((Join-Path $TxDir 'scripts_old.sha256'))) {
+        $trust = Get-SnapshotTrust $TxDir
+        if ($trust.Ok) {
+            foreach ($n in @($trust.Notes)) { Write-Warn $n }
+            $backups = Split-Path -Parent (Split-Path -Parent $TxDir)
             Write-Fail 'RECUPERACAO INDEPENDENTE (usa os scripts preservados da transacao, nao os de scripts\):'
-            Write-Fail ('  powershell -NoProfile -ExecutionPolicy Bypass -File "{0}" -Recover -ProjectRoot "{1}" -BackupRoot "{2}"' -f (Join-Path $TxDir 'scripts_old\Apply-Update.ps1'), $ProjectRoot, $backups)
+            Write-Fail ('  powershell -NoProfile -ExecutionPolicy Bypass -File ' + (ConvertTo-PsLiteral (Join-Path $TxDir 'scripts_old\Apply-Update.ps1')) + ' -Recover -ProjectRoot ' + (ConvertTo-PsLiteral $ProjectRoot) + ' -BackupRoot ' + (ConvertTo-PsLiteral $backups))
         }
-        else {
-            Write-Fail ('O snapshot scripts_old NAO e confiavel e nao deve ser usado como recuperador: ' + $why)
-        }
-        Write-Fail 'FALLBACK MANUAL (sem depender dos scripts de scripts\): 1) confira scripts_old com a lista de hashes; 2) copie scripts_old sobre scripts\; 3) rode -Recover:'
-        Write-Fail ('  Get-ChildItem -LiteralPath "{0}" -Recurse -File | Get-FileHash -Algorithm SHA256   (compare com "{1}")' -f (Join-Path $TxDir 'scripts_old'), (Join-Path $TxDir 'scripts_old.sha256'))
-        Write-Fail ('  Copy-Item -Path "{0}\*" -Destination "{1}\scripts" -Recurse -Force' -f (Join-Path $TxDir 'scripts_old'), $ProjectRoot)
-        Write-Fail ('  powershell -NoProfile -ExecutionPolicy Bypass -File "{0}\scripts\Apply-Update.ps1" -Recover' -f $ProjectRoot)
+        else { Write-Fail ('O snapshot scripts_old NAO e confiavel e nao deve ser usado como recuperador: ' + $trust.Why) }
     }
+    if ((($null -ne $trust) -and $trust.Ok) -or $bp) { Show-ScriptsRestoreGuide $TxDir $trust $bp $bsha }
     if ($bp) {
         Write-Fail 'Recuperacao manual a partir do backup pre-update (nada e sobrescrito):'
         Write-Fail ('  .\scripts\Restore.ps1 -Backup "{0}" -Destination C:\Dev\Avalon_recuperado' -f $bp)
-        Write-Fail ('  Se Restore.ps1 tambem estiver inutilizavel: Expand-Archive -LiteralPath "{0}" -DestinationPath C:\Dev\Avalon_recuperado   (SHA-256 esperado do ZIP: {1})' -f $bp, (Get-JsonField $st 'backup_sha256'))
-        Write-Fail '  Depois compare a pasta recuperada com o projeto e copie os arquivos necessarios (scripts\ da pasta recuperada servem para repor scripts\). Rode -Recover novamente se quiser tentar de novo.'
+        Write-Fail '  Depois compare a pasta recuperada com o projeto. Rode -Recover novamente se quiser tentar de novo.'
     }
 }
 
@@ -495,7 +737,12 @@ function Complete-Rollback {
         if (-not $r.Touched) { $final = 'discarded' }
         Update-TxState $TxDir @{ status = $final; message = $Why }
         Remove-TxNewDir $TxDir
-        Write-Ok 'Rollback concluido: o projeto voltou ao estado anterior. O backup pre-update tambem esta preservado.'
+        $sv = 'sem-snapshot'
+        if ($r.Touched) { $sv = Invoke-ScriptsVerification $TxDir }
+        if (($sv -eq 'divergente') -or ($sv -eq 'nao-verificada')) {
+            Write-Warn 'Rollback da TRANSACAO concluido, mas a restauracao INTEGRAL da infraestrutura NAO foi confirmada (veja acima). O backup pre-update tambem esta preservado.'
+        }
+        else { Write-Ok 'Rollback concluido: o projeto voltou ao estado anterior. O backup pre-update tambem esta preservado.' }
         return 2
     }
     Update-TxState $TxDir @{ status = 'rollback_failed'; message = (@($r.Failures) -join ' | ') }
@@ -534,7 +781,15 @@ function Invoke-RecoverFlow {
                 if (-not $r.Touched) { $final = 'discarded' }
                 Update-TxState $t.Dir @{ status = $final; message = 'recuperado' }
                 Remove-TxNewDir $t.Dir
-                if ($r.Touched) { Write-Ok ('{0}: estado anterior restaurado.' -f $t.Id) }
+                $sv = 'sem-snapshot'
+                if ($r.Touched) {
+                    Write-Ok ('{0}: TRANSACAO recuperada (estado anterior dos arquivos do plano restaurado).' -f $t.Id)
+                    $sv = Invoke-ScriptsVerification $t.Dir
+                    if (($sv -eq 'divergente') -or ($sv -eq 'nao-verificada')) {
+                        Write-Warn ('{0}: restauracao INTEGRAL da infraestrutura NAO confirmada (codigo de saida 4).' -f $t.Id)
+                        if ($worst -eq 0) { $worst = 4 }
+                    }
+                }
                 else { Write-Ok ('{0}: o projeto nao havia sido alterado; transacao descartada.' -f $t.Id) }
             }
             else {
@@ -544,7 +799,7 @@ function Invoke-RecoverFlow {
                 $worst = 3
             }
         }
-        if ($worst -eq 0) { $script:Outcome = 'recuperado' } else { $script:Outcome = 'recuperacao-falhou' }
+        if ($worst -eq 0) { $script:Outcome = 'recuperado' } elseif ($worst -eq 4) { $script:Outcome = 'recuperado-parcial' } else { $script:Outcome = 'recuperacao-falhou' }
         return $worst
     }
     catch {
@@ -811,6 +1066,8 @@ function Invoke-ApplyFlow {
             if ($why) { throw ('Snapshot de scripts\ incompleto ou divergente (a atualizacao NAO foi iniciada): ' + $why) }
             Write-SnapshotSums $txDir $snapEntries
             $planObj['scripts_snapshot'] = @($snapEntries)
+            $planObj['scripts_snapshot_skipped'] = @($script:SnapshotSkipped)
+            foreach ($sk in @($script:SnapshotSkipped)) { Write-Info ('Sobra fora do snapshot (nao apagada): scripts\' + $sk) }
             Write-Ok ('Snapshot de scripts\ verificado: {0} arquivo(s).' -f $snapEntries.Count)
         }
         Write-JsonAtomic (Join-Path $txDir 'plan.json') $planObj
@@ -826,7 +1083,10 @@ function Invoke-ApplyFlow {
             Invoke-FaultPoint 'snapshot_recheck' (Join-Path $txDir 'scripts_old\Common.ps1')
             $pj = Read-JsonFile (Join-Path $txDir 'plan.json')
             $why = 'plan.json ilegivel ou sem snapshot'
-            if (($null -ne $pj) -and (@($pj.PSObject.Properties.Name) -contains 'scripts_snapshot')) { $why = Test-ScriptsSnapshot $txDir @($pj.scripts_snapshot) }
+            if (($null -ne $pj) -and (@($pj.PSObject.Properties.Name) -contains 'scripts_snapshot')) {
+                $why = Test-ScriptsSnapshot $txDir @($pj.scripts_snapshot)
+                if (-not $why) { $why = Test-SnapshotRecords $txDir @($pj.scripts_snapshot) }
+            }
             if ($why) { throw ('Snapshot de scripts\ incompleto ou divergente na rechecagem (a atualizacao NAO foi iniciada): ' + $why) }
             Update-TxState $txDir @{ scripts_snapshot = 'verified'; scripts_snapshot_files = @($pj.scripts_snapshot).Count }
             Write-Ok 'Snapshot reverificado imediatamente antes de aplicar.'

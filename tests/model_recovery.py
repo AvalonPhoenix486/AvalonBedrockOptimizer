@@ -368,6 +368,42 @@ def recoverer_model():
     return total, bad
 
 
+def verification_model():
+    """Classificacao da verificacao de scripts\\ contra o snapshot apos -Recover (espelha Test-ScriptsTree/Invoke-ScriptsVerification).
+    So prova a LOGICA de classificacao; nao substitui os testes C26-C30 em PowerShell."""
+    import re
+    resid = re.compile(r"\.(avalon_tmp|bak)_[0-9a-f]{8}$")
+
+    def classify(snap, cur):
+        diffs, residues = [], []
+        for k, h in cur.items():
+            if k in snap:
+                if snap[k] != h:
+                    diffs.append(("divergente", k))
+            elif resid.search(k):
+                residues.append(k)
+            else:
+                diffs.append(("extra", k))
+        diffs += [("ausente", k) for k in snap if k not in cur]
+        return sorted(diffs), residues
+
+    snap = {"Common.ps1": "a", "Apply-Update.ps1": "b", "sub/x.ps1": "c", ".oculto": "d"}
+    cases = [
+        (dict(snap), [], []),                                                                 # identica
+        (dict(snap, **{"Common.ps1.bak_deadbeef": "z", "Validate.ps1.avalon_tmp_cafebabe": "y"}), [], ["Common.ps1.bak_deadbeef", "Validate.ps1.avalon_tmp_cafebabe"]),
+        ({k: v for k, v in snap.items() if k != ".oculto"}, [("ausente", ".oculto")], []),
+        (dict(snap, **{"sub/x.ps1": "X"}), [("divergente", "sub/x.ps1")], []),
+        (dict(snap, **{"novo.ps1": "n"}), [("extra", "novo.ps1")], []),
+        (dict(snap, **{"nome.bak_xyz": "n"}), [("extra", "nome.bak_xyz")], []),                # nao e sobra reconhecida (id invalido)
+    ]
+    bad = []
+    for i, (cur, wd, wr) in enumerate(cases):
+        d, r = classify(snap, cur)
+        if d != sorted(wd) or sorted(r) != sorted(wr):
+            bad.append("modelo de verificacao: caso %d classificou %r/%r" % (i, d, r))
+    return len(cases), bad
+
+
 def main():
     results, total = [], 0
 
@@ -414,6 +450,9 @@ def main():
     rt, rbad = recoverer_model()
     total += rt
     results.extend(rbad)
+    vt, vbad = verification_model()
+    total += vt
+    results.extend(vbad)
     print("%d cenarios executados; %d falha(s)." % (total, len(results)))
     for r in results[:20]:
         print(r)
