@@ -1,0 +1,149 @@
+name: Validar candidato (Windows PowerShell 5.1)
+
+# Valida EXATAMENTE o commit listado em ci/CANDIDATE.txt (ou informado no disparo manual), sem alterar o branch candidato.
+# Disparo pelo celular: editar ci/CANDIDATE.txt neste branch (ci/validate-**) e salvar = push = execucao.
+on:
+  push:
+    branches: ["ci/validate-**"]
+    paths:
+      - "ci/CANDIDATE.txt"
+      - "ci/gate.py"
+      - ".github/workflows/validate-candidate.yml"
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: "SHA completo (40) do commit candidato; vazio = ci/CANDIDATE.txt"
+        required: false
+        default: ""
+      scripts_baseline_sha:
+        description: "Opcional: SHA cujo scripts/ deve ser identico ao do candidato"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validar:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout do workflow (ci/)
+        uses: actions/checkout@v4
+        with:
+          path: ci_repo
+          persist-credentials: false
+
+      - name: Resolver commit candidato
+        id: cand
+        shell: powershell
+        env:
+          IN_SHA: ${{ inputs.candidate_sha }}
+          IN_BASE: ${{ inputs.scripts_baseline_sha }}
+        run: |
+          $lines = @(Get-Content -LiteralPath ci_repo\ci\CANDIDATE.txt | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') } | ForEach-Object { $_.Trim() })
+          $sha = ''; $base = ''
+          if ($lines.Count -ge 1) { $sha = $lines[0] }
+          if ($lines.Count -ge 2) { $base = $lines[1] }
+          if ($env:IN_SHA) { $sha = $env:IN_SHA.Trim(); $base = $env:IN_BASE.Trim() }
+          if ($sha -notmatch '^[0-9a-f]{40}$') { throw "SHA candidato invalido (precisa de 40 hex minusculos): '$sha'" }
+          if ($base -and ($base -notmatch '^[0-9a-f]{40}$')) { throw "SHA de baseline invalido: '$base'" }
+          Write-Host "Candidato: $sha  Baseline de scripts/: $base"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "sha=$sha" -Encoding ascii
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "base=$base" -Encoding ascii
+
+      - name: Checkout do candidato
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.cand.outputs.sha }}
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Confirmar commit exato e ambiente (PowerShell 5.1)
+        shell: powershell
+        env:
+          SHA: ${{ steps.cand.outputs.sha }}
+          BASE: ${{ steps.cand.outputs.base }}
+        run: |
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          $head = (git -C src rev-parse HEAD).Trim()
+          if ($head -ne $env:SHA) { throw "HEAD ($head) difere do candidato esperado ($($env:SHA))" }
+          if (git -C src status --porcelain) { throw 'arvore de trabalho do candidato nao esta limpa' }
+          if ($env:BASE) {
+            git -C src cat-file -e "$($env:BASE)^{commit}"
+            if ($LASTEXITCODE -ne 0) { throw "baseline $($env:BASE) nao existe no repositorio" }
+            git -C src diff --quiet $env:BASE HEAD -- scripts
+            if ($LASTEXITCODE -ne 0) { throw "scripts/ do candidato difere do baseline $($env:BASE)" }
+            Write-Host "scripts/ identico ao baseline $($env:BASE)"
+          }
+          $v = $PSVersionTable.PSVersion
+          $info = @("commit=$head", "VERSION=$((Get-Content src\VERSION -Raw).Trim())", "PowerShell=$v", "Edition=$($PSVersionTable.PSEdition)", "OS=$([Environment]::OSVersion.VersionString)", (git --version), $(try { (python --version 2>&1 | Out-String).Trim() } catch { 'python indisponivel neste passo' }))
+          $info | Tee-Object -FilePath logs\ambiente.txt
+          if ($v.Major -ne 5 -or $v.Minor -ne 1 -or $PSVersionTable.PSEdition -ne 'Desktop') { throw "Este job exige Windows PowerShell 5.1 (Desktop); obtido $v $($PSVersionTable.PSEdition)" }
+          git -C src log -1 --format='%H%n%an%n%s' | Tee-Object -FilePath logs\commit.txt
+          Copy-Item src\reports\TEST_RESULTS.json logs\TEST_RESULTS.before.json
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Lint, modelo Python e fixtures (NAO aprovam o PowerShell)
+        shell: bash
+        working-directory: src
+        run: |
+          python tools/lint_ps1.py scripts/*.ps1 tests/*.ps1 2>&1 | tee ../logs/lint.log
+          python tests/model_recovery.py 2>&1 | tee ../logs/modelo-python.log
+          python tests/make_fixtures.py 2>&1 | tee ../logs/fixtures.log
+
+      - name: Validate.ps1 -WriteReport
+        shell: powershell
+        working-directory: src
+        run: |
+          $o = "$env:GITHUB_WORKSPACE\logs\validate.out.log"; $e = "$env:GITHUB_WORKSPACE\logs\validate.err.log"
+          $p = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts\Validate.ps1','-WriteReport' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+          Get-Content -LiteralPath $o | Write-Host
+          if ((Get-Item -LiteralPath $e).Length -gt 0) { Write-Host '--- stderr ---'; Get-Content -LiteralPath $e | Write-Host }
+          Write-Host "Validate.ps1 exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Test-Infrastructure.ps1 -WriteReport (C01-C30 e extras)
+        shell: powershell
+        working-directory: src
+        run: |
+          $o = "$env:GITHUB_WORKSPACE\logs\infra.out.log"; $e = "$env:GITHUB_WORKSPACE\logs\infra.err.log"
+          $w = "$env:RUNNER_TEMP\avalon_work"
+          New-Item -ItemType Directory -Force -Path $w | Out-Null
+          $p = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','tests\Test-Infrastructure.ps1','-WriteReport','-WorkDir',$w -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+          Get-Content -LiteralPath $o | Write-Host
+          if ((Get-Item -LiteralPath $e).Length -gt 0) { Write-Host '--- stderr ---'; Get-Content -LiteralPath $e | Write-Host }
+          Write-Host "Test-Infrastructure.ps1 exit code: $($p.ExitCode)"
+          Copy-Item reports\TEST_RESULTS.json "$env:GITHUB_WORKSPACE\logs\TEST_RESULTS.after.json"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Criterio de aprovacao (gate)
+        if: always()
+        shell: bash
+        env:
+          SHA: ${{ steps.cand.outputs.sha }}
+        run: |
+          test -f logs/TEST_RESULTS.after.json || { echo "Sem relatorio: NAO APROVADO" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          python ci_repo/ci/gate.py logs/TEST_RESULTS.before.json logs/TEST_RESULTS.after.json "$SHA" logs/gate
+
+      - name: Publicar artefatos (relatorio JSON e logs completos)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: avalon-validacao-${{ steps.cand.outputs.sha }}
+          path: |
+            logs/**
+            src/reports/TEST_RESULTS.json
+          if-no-files-found: warn
+          retention-days: 90
