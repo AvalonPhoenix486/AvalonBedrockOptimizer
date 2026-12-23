@@ -1305,7 +1305,9 @@ Invoke-Case 'C30-infra-evidencias-repetidas' 'Infra: fallback repetido nunca sob
     Assert-That ($bad.Count -eq 0) ($bad -join ' | ')
 }
 
-Invoke-Case 'C31-infra-fallback-interrompido' 'Infra: fallback PS-A interrompido entre os dois Directory.Move (scripts\ ausente): reexecutar o comando falha sem alterar nada; so os 2 ultimos comandos concluem' {
+Invoke-Case 'C31-infra-fallback-interrompido' 'Infra: fallback PS-A parado entre os dois Directory.Move (scripts\ ausente): staging e evidencia preservados, comandos incompativeis falham sem alterar nada, os 2 ultimos comandos concluem' {
+    # Limite honesto: o teste nao mata o processo DENTRO de um Directory.Move; ele encerra a rota depois do 4o comando
+    # (processo separado). Como cada Move e uma renomeacao atomica, o estado em disco e o mesmo que uma queda deixaria.
     $bad = @()
     $sb = New-Sandbox
     try {
@@ -1315,37 +1317,61 @@ Invoke-Case 'C31-infra-fallback-interrompido' 'Infra: fallback PS-A interrompido
         if ($r.Code -ne 3) { $bad += ('esperado exit 3, obteve ' + $r.Code) }
         else {
             $txDir = @(Get-TxInfo $sb)[0].Dir
-            $damaged = Join-Path $sb.Proj 'scripts\Common.ps1'
+            $scr = Join-Path $sb.Proj 'scripts'
+            $damaged = Join-Path $scr 'Common.ps1'
             Set-FileLen $damaged 200
             $damagedHash = Get-FileSha256 $damaged
             $lines = @(Get-PrintedLines $r.Out 'PS-A')
             if ($lines.Count -ne 6) { $bad += ('PS-A deveria ter 6 comandos, tem ' + $lines.Count) }
+            elseif (($lines[3] -notmatch 'Directory\]::Move') -or ($lines[4] -notmatch 'Directory\]::Move') -or ($lines[3] -eq $lines[4])) { $bad += 'os comandos 4 e 5 deveriam ser os dois Directory.Move distintos' }
             else {
-                # "queda" logo depois do 1o Directory.Move: executa so os comandos 1-4
                 $p1 = Invoke-PrintedRoute $sb $r.Out 'PS-A' 0 3
                 if ($p1.Code -ne 0) { $bad += ('comandos 1-4 falharam (exit {0}): {1}' -f $p1.Code, $p1.Out) }
-                if ([System.IO.Directory]::Exists((Join-Path $sb.Proj 'scripts'))) { $bad += 'apos o comando 4, scripts\ deveria ter sido renomeada (janela entre os dois Move)' }
+                if ([System.IO.Directory]::Exists($scr)) { $bad += 'apos o comando 4, scripts\ deveria estar ausente' }
                 $stg = @(Get-ChildItem -LiteralPath $sb.Proj -Directory -Filter 'scripts.restore_*')
                 $ev = @(Get-ChildItem -LiteralPath $sb.Proj -Directory -Filter 'scripts.evidencia_*')
+                $st0 = Read-JsonFile (Join-Path $txDir 'state.json')
+                if ([string]$st0.status -ne 'rollback_failed') { $bad += ('na janela a transacao deveria continuar rollback_failed, esta ' + $st0.status) }
                 if (($stg.Count -ne 1) -or ($ev.Count -ne 1)) { $bad += 'esperados 1 staging e 1 evidencia na janela' }
                 else {
-                    $stgTree = Get-Tree $stg[0].FullName
-                    $evTree = Get-Tree $ev[0].FullName
-                    if ((Get-FileSha256 (Join-Path $ev[0].FullName 'Common.ps1')) -ne $damagedHash) { $bad += 'a evidencia deveria conter o Common.ps1 truncado' }
-                    # reexecutar do inicio na janela: tem de falhar (staging existe) sem alterar staging nem evidencia
-                    $again = Invoke-PrintedRoute $sb $r.Out 'PS-A'
-                    if ($again.Code -eq 0) { $bad += 'reexecutar PS-A inteiro na janela deveria falhar' }
-                    if ((Compare-Tree $stgTree (Get-Tree $stg[0].FullName)).Count -gt 0) { $bad += 'a reexecucao alterou o staging' }
-                    if ((Compare-Tree $evTree (Get-Tree $ev[0].FullName)).Count -gt 0) { $bad += 'a reexecucao alterou a evidencia' }
-                    if ([System.IO.Directory]::Exists((Join-Path $sb.Proj 'scripts'))) { $bad += 'a reexecucao nao deveria recriar scripts\' }
-                    # instrucao impressa: repetir so os comandos 5 e 6
+                    $stgDir = $stg[0].FullName
+                    $evDir = $ev[0].FullName
+                    $stgTree = Get-Tree $stgDir
+                    $evTree = Get-Tree $evDir
+                    # o staging e uma copia COMPLETA e identica do snapshot (nao parcial)
+                    $d = Compare-Tree (Get-Tree (Join-Path $txDir 'scripts_old')) $stgTree
+                    if ($d.Count -gt 0) { $bad += ('o staging deveria ser identico a scripts_old: ' + ($d -join '; ')) }
+                    if ((Get-FileSha256 (Join-Path $evDir 'Common.ps1')) -ne $damagedHash) { $bad += 'a evidencia deveria conter o Common.ps1 truncado' }
+                    # comandos incompativeis com o estado atual: devem FALHAR sem tocar em staging, evidencia ou scripts\
+                    $incompat = @(
+                        @{ n = 'PS-A inteiro de novo'; a = 0; b = 5 },
+                        @{ n = 'repetir so a copia para o staging (cmd 2)'; a = 1; b = 1 },
+                        @{ n = 'repetir so a preservacao de scripts\ (cmd 4)'; a = 3; b = 3 }
+                    )
+                    foreach ($c in $incompat) {
+                        $x = Invoke-PrintedRoute $sb $r.Out 'PS-A' $c.a $c.b
+                        if ($x.Code -eq 0) { $bad += ('{0}: deveria falhar na janela' -f $c.n) }
+                        if ((Compare-Tree $stgTree (Get-Tree $stgDir)).Count -gt 0) { $bad += ('{0}: alterou o staging' -f $c.n) }
+                        if ((Compare-Tree $evTree (Get-Tree $evDir)).Count -gt 0) { $bad += ('{0}: alterou a evidencia' -f $c.n) }
+                        if ([System.IO.Directory]::Exists($scr)) { $bad += ('{0}: nao deveria criar scripts\' -f $c.n) }
+                    }
+                    # instrucao impressa: os comandos restantes (5 e 6) concluem
                     $p2 = Invoke-PrintedRoute $sb $r.Out 'PS-A' 4 5
                     if ($p2.Code -ne 0) { $bad += ('comandos 5-6 falharam (exit {0}): {1}' -f $p2.Code, $p2.Out) }
+                    if ([System.IO.Directory]::Exists($stgDir)) { $bad += 'o staging deveria ter sido promovido (nao pode sobrar)' }
                     $diff = Compare-Tree $before (Get-TreeCore $sb.Proj)
-                    if ($diff.Count -gt 0) { $bad += ('arvore nao restaurada: ' + ($diff -join '; ')) }
+                    if ($diff.Count -gt 0) { $bad += ('arvore final difere do original por hash: ' + ($diff -join '; ')) }
                     $st = Read-JsonFile (Join-Path $txDir 'state.json')
                     if ([string]$st.status -ne 'rolled_back') { $bad += ('transacao deveria ficar rolled_back, esta ' + $st.status) }
-                    if ((Compare-Tree $evTree (Get-Tree $ev[0].FullName)).Count -gt 0) { $bad += 'a evidencia mudou ao concluir' }
+                    if ((Compare-Tree $evTree (Get-Tree $evDir)).Count -gt 0) { $bad += 'a evidencia mudou ao concluir' }
+                    # repetir comandos DEPOIS de concluido: tambem falha, sem tocar em scripts\ nem na evidencia
+                    $coreDone = Get-TreeCore $sb.Proj
+                    foreach ($c in @(@{ n = 'promover de novo (cmd 5)'; a = 4; b = 4 }, @{ n = 'preservar de novo (cmd 4)'; a = 3; b = 3 }, @{ n = 'PS-A inteiro depois de concluido'; a = 0; b = 5 })) {
+                        $x = Invoke-PrintedRoute $sb $r.Out 'PS-A' $c.a $c.b
+                        if ($x.Code -eq 0) { $bad += ('{0}: deveria falhar apos a conclusao' -f $c.n) }
+                        if ((Compare-Tree $coreDone (Get-TreeCore $sb.Proj)).Count -gt 0) { $bad += ('{0}: alterou scripts\ ou o projeto' -f $c.n) }
+                        if ((Compare-Tree $evTree (Get-Tree $evDir)).Count -gt 0) { $bad += ('{0}: alterou a evidencia' -f $c.n) }
+                    }
                 }
             }
         }
@@ -1354,23 +1380,50 @@ Invoke-Case 'C31-infra-fallback-interrompido' 'Infra: fallback PS-A interrompido
     Assert-That ($bad.Count -eq 0) ($bad -join ' | ')
 }
 
-Invoke-Case 'C32-infra-arquivo-bloqueado' 'Infra: File.Replace falha com arquivo bloqueado (inclusive o proprio Apply-Update.ps1) -> exit 2, rollback completo, sem temporarios, arvore intacta' {
+Invoke-Case 'C32-infra-arquivo-bloqueado' 'Infra: File.Replace falha de fato com arquivo bloqueado (FileShare.Read, sem Delete; inclusive o proprio Apply-Update.ps1) -> exit 2, rollback concluido, sem temporarios, arvore intacta' {
     $bad = @()
     foreach ($lockName in @('Backup.ps1', 'Apply-Update.ps1')) {
         $sb = New-Sandbox
         try {
             Add-UserData $sb
             $before = Get-Tree $sb.Proj
+            $bakBefore = @(Get-LeftoverFiles $sb.Proj '*.bak_*').Count
             $zip = New-InfraTestZip $sb 'infra_l' @('Backup.ps1', 'Common.ps1', 'Apply-Update.ps1')
-            $lock = New-Object System.IO.FileStream((Join-Path $sb.Proj ('scripts\' + $lockName)), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
-            try { $r = Invoke-ApplyInfra $sb $zip }
+            $target = Join-Path $sb.Proj ('scripts\' + $lockName)
+            $targetHash = Get-FileSha256 $target
+            # bloqueio EXPLICITO: leitura permitida a outros, mas sem FileShare.Delete/Write => Replace/Delete/Move sao proibidos
+            $lock = New-Object System.IO.FileStream($target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+            $r = $null
+            try {
+                # precondicao PROVADA no proprio arquivo: com o bloqueio, File.Replace lanca IOException (copia identica => nada muda)
+                $pf = $target + '.preflight_tmp'
+                $pfBak = $target + '.preflight_bak'
+                [System.IO.File]::Copy($target, $pf)
+                $blocked = $false
+                try { [System.IO.File]::Replace($pf, $target, $pfBak) }
+                catch [System.IO.IOException] { $blocked = $true }
+                foreach ($x in @($pf, $pfBak)) { if ([System.IO.File]::Exists($x)) { [System.IO.File]::Delete($x) } }
+                if (-not $blocked) { $bad += ('{0}: precondicao falhou: o bloqueio nao impediu File.Replace' -f $lockName) }
+                else { $r = Invoke-ApplyInfra $sb $zip }
+            }
             finally { $lock.Dispose() }
+            if ($null -eq $r) { continue }
             if ($r.Code -ne 2) { $bad += ('{0}: esperado exit 2 (revertido), obteve {1}: {2}' -f $lockName, $r.Code, $r.Out); continue }
+            if ($r.Out -notmatch 'Rollback concluido') { $bad += ('{0}: a saida deveria confirmar "Rollback concluido": {1}' -f $lockName, $r.Out) }
+            $tx = @(Get-TxInfo $sb)
+            if (($tx.Count -ne 1) -or ($tx[0].Status -ne 'rolled_back')) { $bad += ('{0}: esperava 1 transacao rolled_back' -f $lockName); continue }
+            # a falha ocorreu NA troca do arquivo bloqueado: BEGIN e TMP registrados, DONE nunca
+            $jl = @(Read-JournalLines (Join-Path $tx[0].Dir 'journal.log'))
+            $rel = 'scripts/' + $lockName
+            if (@($jl | Where-Object { $_ -eq ("BEGIN`t" + $rel) }).Count -ne 1) { $bad += ('{0}: journal deveria ter BEGIN do arquivo bloqueado' -f $lockName) }
+            if (@($jl | Where-Object { $_ -eq ("DONE`t" + $rel) }).Count -ne 0) { $bad += ('{0}: journal NAO deveria ter DONE do arquivo bloqueado' -f $lockName) }
+            if (@($jl | Where-Object { $_ -like ("TMP`t" + $rel + '.avalon_tmp_*') }).Count -ne 1) { $bad += ('{0}: journal deveria registrar o temporario do arquivo bloqueado' -f $lockName) }
             $diff = Compare-Tree $before (Get-TreeCore $sb.Proj)
             if ($diff.Count -gt 0) { $bad += ('{0}: arvore nao restaurada: {1}' -f $lockName, ($diff -join '; ')) }
+            if ((Get-FileSha256 $target) -ne $targetHash) { $bad += ('{0}: o arquivo bloqueado mudou' -f $lockName) }
             if (@(Get-LeftoverFiles $sb.Proj '*.avalon_tmp_*').Count -gt 0) { $bad += ('{0}: sobrou temporario da atualizacao' -f $lockName) }
-            $tx = @(Get-TxInfo $sb)
-            if (($tx.Count -ne 1) -or ($tx[0].Status -ne 'rolled_back')) { $bad += ('{0}: esperava 1 transacao rolled_back' -f $lockName) }
+            if (@(Get-LeftoverFiles $sb.Proj '*.preflight_*').Count -gt 0) { $bad += ('{0}: sobrou arquivo da precondicao' -f $lockName) }
+            if (@(Get-LeftoverFiles $sb.Proj '*.bak_*').Count -ne $bakBefore) { $bad += ('{0}: quantidade de .bak_ mudou' -f $lockName) }
             if (@(Get-PreUpdateBackups $sb).Count -ne 1) { $bad += ('{0}: backup pre-update deveria estar preservado' -f $lockName) }
             $v = Invoke-Tool $sb 'Validate.ps1'
             if ($v.Code -ne 0) { $bad += ('{0}: Validate falhou apos o rollback: {1}' -f $lockName, $v.Out) }
