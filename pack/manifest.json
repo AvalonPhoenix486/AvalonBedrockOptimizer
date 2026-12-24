@@ -1,0 +1,47 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Avalon Bedrock Optimizer",
+    "description": "Otimizacao extrema: sem particulas, animacoes congeladas, fog curta (subpacks). Aparencia simplificada.",
+    "uuid": "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      20,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "description": "Avalon Bedrock Optimizer",
+      "uuid": "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "subpacks": [
+    {
+      "folder_name": "fog_2",
+      "name": "Fog 2 chunks (32 blocos)",
+      "memory_tier": 0
+    },
+    {
+      "folder_name": "fog_3",
+      "name": "Fog 3 chunks (48 blocos)",
+      "memory_tier": 0
+    },
+    {
+      "folder_name": "fog_4",
+      "name": "Fog 4 chunks (64 blocos)",
+      "memory_tier": 0
+    }
+  ]
+}
