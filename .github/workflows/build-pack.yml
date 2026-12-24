@@ -13,10 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Baixar arquivos oficiais da Mojang (SHA pinado)
+      - name: Baixar arquivos oficiais da Mojang (SHA pinado, so o necessario)
         run: |
-          git clone --filter=blob:none --no-checkout https://github.com/Mojang/bedrock-samples ref
-          git -C ref checkout "$BEDROCK_SAMPLES_SHA" -- resource_pack
+          git init -q ref && cd ref
+          git remote add origin https://github.com/Mojang/bedrock-samples
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout set --no-cone /resource_pack/particles/ /resource_pack/fogs/ /resource_pack/textures/flipbook_textures.json
+          git fetch -q --depth 1 --filter=blob:none origin "$BEDROCK_SAMPLES_SHA"
+          git checkout -q FETCH_HEAD
       - name: Regenerar pack e comparar com o commitado
         run: |
           python3 tools/gen_pack.py ref/resource_pack /tmp/pack_regen
