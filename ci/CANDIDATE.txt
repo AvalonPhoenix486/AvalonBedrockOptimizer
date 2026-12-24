@@ -1,5 +1,2 @@
-# Commit candidato a validar (SHA completo de 40 caracteres). Editar este arquivo e salvar (commit) neste branch
-# dispara a validacao no GitHub Actions (runner Windows, PowerShell 5.1). Linhas com # sao ignoradas.
-# Linha 1: SHA do candidato. Linha 2 (opcional): SHA cujo scripts/ deve ser IDENTICO ao do candidato.
-f109b19078e7e9eaa7ac7ef1991e6a66b2a9500e
-f109b19078e7e9eaa7ac7ef1991e6a66b2a9500e
+d97abbc22d13d6a3491384354003c5c17b68964e
+5ce17b67183089766b08147cf39b1442748149f7

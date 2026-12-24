@@ -107,6 +107,7 @@ jobs:
           python tools/lint_ps1.py scripts/*.ps1 tests/*.ps1 2>&1 | tee ../logs/lint.log
           python tests/model_recovery.py 2>&1 | tee ../logs/modelo-python.log
           python tests/make_fixtures.py 2>&1 | tee ../logs/fixtures.log
+          git checkout -- tests/fixtures  # make_fixtures regrava os zips (nao deterministico); testar os commitados
 
       - name: Validate.ps1 -WriteReport
         id: validate
