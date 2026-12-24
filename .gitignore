@@ -11,3 +11,7 @@ _work/
 # Saidas de build (a partir da Etapa 1) e ZIPs soltos na raiz
 dist/
 /*.zip
+
+# pack publicado para download no celular
+!dist/
+!dist/AvalonBedrockOptimizer.mcpack
