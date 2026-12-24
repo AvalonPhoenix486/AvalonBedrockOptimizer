@@ -1,14 +1,12 @@
 # PROJECT_STATE - Avalon Bedrock Optimizer
 
-> Fonte oficial de estado. Em uma nova conversa, leia este arquivo primeiro. Atualizado em 2026-12-01 (correcoes da auditoria, v0.1.1).
+> Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: 0 - Infraestrutura e protecao (v0.1.1, correcoes da auditoria de seguranca)
-- ULTIMA_ETAPA_CONCLUIDA: nenhuma. A Etapa 0 so conta como concluida depois que o usuario executar no Windows os testes pendentes (README, secao Verificacao) e enviar a saida.
-- TAREFA_EM_ANDAMENTO: usuario instalar v0.1.1 e rodar `.\tests\Test-Infrastructure.ps1 -WriteReport` + verificacao de backups.
-- ULTIMO_CHECKPOINT: pacote v0.1.1 (ZIP + SHA-256 no chat). Historico Git no sandbox: 49117ad baseline v0.1.0 -> 26f502d WIP -> 9b6b2f1 pre-correcoes -> correcao v0.1.1. O Git real do usuario so existe apos o Setup (cp-0000).
-- V0.1.2 (2026-12-21): achado 1 implementado em branch local `v0.1.2-infra-recovery` (base main 07e9522), NAO aprovado: sem PowerShell no sandbox, so lint estatico + modelo Python (363 cenarios) rodaram. Aprovacao exige CI/Windows 5.1 com C01-C26 sem FAIL. Evidencia anterior (main 07e9522): CI run 50322646453 = C01-C21 PASS (log; JSON do artefato nao obtido).
-- ORDEM 04 (2026-12-22): correcoes da auditoria adversarial (D2 verificacao de scripts\ pos-recuperacao com exit 4; D3 fallback seguro PS-A/PS-B com evidencia; D4 sem plan.json; D5 C26 reescrito com Invoke-Native; D1 docs; R5 dirs vazios fora (D-029); R6 cruzamento plano x sums; R7 sobras fora do snapshot) no mesmo branch local, commit proprio, NAO aprovada: novos testes C26-C30 (PowerShell) nunca executados; so lint + modelo Python.
-- PROXIMA_ACAO: aguardar a saida do Test-Infrastructure.ps1 e da verificacao. Falhas -> corrigir antes de tudo. Tudo aprovado -> registrar no TEST_RESULTS/TASKS e so entao iniciar a Etapa 1.
+- ETAPA_ATUAL: Etapa 1 - Resource Pack (v0.1.0 do pack gerado e validado estaticamente).
+- INFRA v0.1.2: APROVADA no Windows PowerShell 5.1 (GitHub Actions run 51659883044): C01-C32 = 32 PASS, 0 FAIL, 0 SKIP. Candidato d97abbc; scripts/ identico a 5ce17b6. Rodada 1 (f109b19) falhou so por bug do teste C29, corrigido. VERSION do projeto nao alterado (0.1.1).
+- PACK 0.1.0: `dist/AvalonBedrockOptimizer.mcpack` (237 arquivos): 187 particulas neutralizadas, 83 flipbooks congelados, subpacks fog 2/3/4 chunks. Ver docs/OTIMIZACOES.md. Validacao ESTATICA aprovada (tools/validate_pack.py + workflow Build Resource Pack). NAO testado no Minecraft, NAO testado no OPPO A6x, FPS NAO medido.
+- PROXIMA_ACAO: usuario instala o .mcpack (docs/INSTALACAO_ANDROID.md) e informa: importou? aviso de erro? subpacks apareceram? FPS subjetivo. Depois: reducao seletiva de texturas (precisa PNG oficiais), entidades, ajuste da lista de particulas mantidas.
+- Pendente: versao estavel do Android exata (min_engine_version 1.20.0 e uma escolha conservadora nao verificada).
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).

@@ -5,16 +5,23 @@
 - Auditoria v0.1.1: transações persistentes + `-Recover`; backups sem seguir links; Restore em staging com limites; atualizações normal x infraestrutura; hash do ZIP via chat; fixtures (48), `Test-Infrastructure.ps1`, `model_recovery.py`.
 - Revisão estática e testes de sandbox (lint, espelho de regras, modelo do protocolo).
 
-## Em andamento
+## Concluidas (2026-12-24)
+- Infra v0.1.2 aprovada no Windows PS 5.1 (CI, 32/32). Pack 0.1.0 gerado (particulas, flipbook, fog por subpacks), build reproduzivel, validador, .mcpack publicado em dist/.
+
+## Em andamento (anterior ao 2026-12-24; v0.1.2 agora aprovada)
 - v0.1.2 (achado 1): IMPLEMENTADA no branch local `v0.1.2-infra-recovery`, NÃO aprovada: falta rodar `Test-Infrastructure.ps1` (21 casos antigos + C22-C30) no Windows PowerShell 5.1 (CI `windows-validation.yml`). VERSION continua 0.1.1; sem tag.
 - Etapa 0: aguardando a validação real da v0.1.2.
 
 ## Próximas
-- Etapa 1 (somente após a Etapa 0 verificada): identificar a versão estável do Minecraft Bedrock Android, obter os arquivos oficiais da Mojang (bedrock-samples) e criar o esqueleto do Resource Pack (manifest, UUIDs, validação).
+- Teste do .mcpack no Android (usuario) e correcao do que falhar.
+- Texturas: reducao seletiva (obter PNG oficiais, escolher alvos de maior custo, preservar alfa).
+- Verificar versao estavel do Minecraft Android e ajustar min_engine_version.
+- Animacoes de entidades (investigar).
+- (feito parcialmente) Etapa 1 (somente após a Etapa 0 verificada): identificar a versão estável do Minecraft Bedrock Android, obter os arquivos oficiais da Mojang (bedrock-samples) e criar o esqueleto do Resource Pack (manifest, UUIDs, validação).
 - Etapas seguintes (ideias, NÃO iniciadas): partículas, flipbook_textures, fog por subpacks (2/3/4 chunks), animações, simplificação de texturas, empacotamento .mcpack.
 
 ## Bloqueadas
-- Etapa 1: bloqueada até a verificação da Etapa 0 no Windows.
+- (nenhuma)
 
 ## Pendentes de teste
 - C22-C30 (recuperação independente, verificação pós-recuperação exit 4, fallback seguro PS-A/PS-B) no Windows PowerShell 5.1; `Expand-Archive`, `Get-FileHash`, `Copy-Item -Recurse -Force` e `Directory.Move` do fallback nunca rodaram; ORDEM 04 (D2-D5, R5-R7) implementada, NÃO aprovada.

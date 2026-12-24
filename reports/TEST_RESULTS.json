@@ -103,6 +103,50 @@
         "windows_tests": "NAO EXECUTADO: C22-C30 pendentes (C26 reescrito; C27-C30 novos)"
       },
       "note": "Nao e teste do PowerShell. Runs anteriores preservados."
+    },
+    {
+      "id": "actions-windows-run1-51658607406",
+      "timestamp": "2026-12-24",
+      "source": "github-actions",
+      "category": "windows_ps51_automated",
+      "executed_on": "windows-latest, PowerShell 5.1.26100.34029",
+      "candidate": "f109b19078e7e9eaa7ac7ef1991e6a66b2a9500e",
+      "summary": {
+        "verdict": "REPROVADO",
+        "cases": "29 PASS, 1 FAIL (C29), 0 SKIP de 30",
+        "cause": "bug do teste C29 (baseline Get-Tree em vez de Get-TreeCore); scripts de producao sem defeito apontado; gate tambem acusou make_fixtures regravando zips (bug do workflow)"
+      },
+      "note": "Primeira execucao real de C22-C30."
+    },
+    {
+      "id": "actions-windows-run2-51659883044",
+      "timestamp": "2026-12-24",
+      "source": "github-actions",
+      "category": "windows_ps51_automated",
+      "executed_on": "windows-latest, PowerShell 5.1.26100.34029",
+      "candidate": "d97abbc22d13d6a3491384354003c5c17b68964e",
+      "scripts_baseline": "5ce17b67183089766b08147cf39b1442748149f7 (scripts/ identico, confirmado pelo gate)",
+      "summary": {
+        "verdict": "APROVADO",
+        "cases": "32 PASS, 0 FAIL, 0 SKIP (C01-C32)",
+        "validate_ps1": "ok"
+      },
+      "note": "Aprova a infraestrutura v0.1.2 (scripts de 5ce17b6) no Windows PowerShell 5.1 do runner. Nao e teste no dispositivo do usuario. Limites conhecidos do ORDEM 06 seguem registrados."
+    },
+    {
+      "id": "pack-0.1.0-static-20261224",
+      "timestamp": "2026-12-24",
+      "source": "github-actions+sandbox",
+      "category": "static_validation",
+      "executed_on": "ubuntu-latest / linux-sandbox",
+      "candidate": "dev/resource-pack",
+      "summary": {
+        "validate_pack": "OK (237 arquivos, 187 particulas, 83 flipbooks, 3 subpacks)",
+        "reproducibilidade": "pack regenerado do SHA 8f675ac da Mojang == commitado (workflow Build Resource Pack run 51660519114 success)",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      }
     }
   ],
   "pending_windows_tests": [
