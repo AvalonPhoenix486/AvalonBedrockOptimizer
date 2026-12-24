@@ -59,6 +59,7 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "base=$base" -Encoding ascii
 
       - name: Checkout do candidato
+        id: checkout_cand
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.cand.outputs.sha }}
@@ -67,6 +68,7 @@ jobs:
           persist-credentials: false
 
       - name: Confirmar commit exato e ambiente (PowerShell 5.1)
+        id: confirm
         shell: powershell
         env:
           SHA: ${{ steps.cand.outputs.sha }}
@@ -91,11 +93,14 @@ jobs:
           Copy-Item src\reports\TEST_RESULTS.json logs\TEST_RESULTS.before.json
 
       - name: Preparar Python
+        id: setup_py
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Lint, modelo Python e fixtures (NAO aprovam o PowerShell)
+        id: py_checks
+        continue-on-error: true
         shell: bash
         working-directory: src
         run: |
@@ -104,6 +109,8 @@ jobs:
           python tests/make_fixtures.py 2>&1 | tee ../logs/fixtures.log
 
       - name: Validate.ps1 -WriteReport
+        id: validate
+        continue-on-error: true
         shell: powershell
         working-directory: src
         run: |
@@ -111,10 +118,14 @@ jobs:
           $p = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts\Validate.ps1','-WriteReport' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
           Get-Content -LiteralPath $o | Write-Host
           if ((Get-Item -LiteralPath $e).Length -gt 0) { Write-Host '--- stderr ---'; Get-Content -LiteralPath $e | Write-Host }
+          $p.WaitForExit()
           Write-Host "Validate.ps1 exit code: $($p.ExitCode)"
+          if (($null -eq $p.ExitCode) -or -not ((Get-Content -LiteralPath $o -Raw) -match 'Resumo:')) { Set-Content -LiteralPath "$env:GITHUB_WORKSPACE\logs\runner_failure.txt" -Value 'Validate.ps1 sem codigo de saida ou sem linha Resumo' -Encoding ascii; exit 1 }
           if ($p.ExitCode -ne 0) { exit 1 }
 
-      - name: Test-Infrastructure.ps1 -WriteReport (C01-C30 e extras)
+      - name: Test-Infrastructure.ps1 -WriteReport (todos os casos C definidos no candidato)
+        id: infra
+        continue-on-error: true
         shell: powershell
         working-directory: src
         run: |
@@ -124,18 +135,32 @@ jobs:
           $p = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','tests\Test-Infrastructure.ps1','-WriteReport','-WorkDir',$w -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
           Get-Content -LiteralPath $o | Write-Host
           if ((Get-Item -LiteralPath $e).Length -gt 0) { Write-Host '--- stderr ---'; Get-Content -LiteralPath $e | Write-Host }
+          $p.WaitForExit()
           Write-Host "Test-Infrastructure.ps1 exit code: $($p.ExitCode)"
           Copy-Item reports\TEST_RESULTS.json "$env:GITHUB_WORKSPACE\logs\TEST_RESULTS.after.json"
+          if (($null -eq $p.ExitCode) -or -not ((Get-Content -LiteralPath $o -Raw) -match 'RESUMO:')) { Set-Content -LiteralPath "$env:GITHUB_WORKSPACE\logs\runner_failure.txt" -Value 'Test-Infrastructure.ps1 sem codigo de saida ou sem linha RESUMO (processo morto/timeout?)' -Encoding ascii; exit 1 }
           if ($p.ExitCode -ne 0) { exit 1 }
 
+      - name: Reconfirmar commit testado e arvore apos os testes
+        id: post
+        if: always() && steps.checkout_cand.outcome == 'success'
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          $o = @((git -C src rev-parse HEAD).Trim()) + @(git -C src status --porcelain)
+          Set-Content -LiteralPath logs\post_status.txt -Value $o -Encoding ascii
+          $o | Write-Host
+
       - name: Criterio de aprovacao (gate)
+        id: gate
         if: always()
         shell: bash
         env:
           SHA: ${{ steps.cand.outputs.sha }}
+          STEPS_JSON: ${{ toJSON(steps) }}
         run: |
-          test -f logs/TEST_RESULTS.after.json || { echo "Sem relatorio: NAO APROVADO" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
-          python ci_repo/ci/gate.py logs/TEST_RESULTS.before.json logs/TEST_RESULTS.after.json "$SHA" logs/gate
+          mkdir -p logs
+          python ci_repo/ci/gate.py logs/TEST_RESULTS.before.json logs/TEST_RESULTS.after.json "$SHA" logs/gate src logs
 
       - name: Publicar artefatos (relatorio JSON e logs completos)
         if: always()
