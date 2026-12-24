@@ -1187,7 +1187,7 @@ Invoke-Case 'C29-infra-subdirs-ocultos-vazios' 'Infra: snapshot com subdiretorio
             [System.IO.File]::WriteAllText((Join-Path $sc 'Validate.ps1.avalon_tmp_cafebabe'), 'sobra de temporario')
             $resHash = @{}
             foreach ($n in @('Common.ps1.bak_deadbeef', 'Validate.ps1.avalon_tmp_cafebabe')) { $resHash[$n] = Get-FileSha256 (Join-Path $sc $n) }
-            $before = Get-Tree $sb.Proj
+            $before = Get-TreeCore $sb.Proj
             $r = Invoke-ApplyInfra $sb (New-InfraTestZip $sb 'infra_h' @('Common.ps1')) 'apply_before_validate:1:exit'
             if ($r.Code -ne 99) { $bad += ('{0}: esperado exit 99, obteve {1}: {2}' -f $mode, $r.Code, $r.Out); continue }
             $txDir = @(Get-TxInfo $sb)[0].Dir
