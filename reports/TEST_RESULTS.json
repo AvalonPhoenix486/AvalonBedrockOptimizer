@@ -141,7 +141,7 @@
       "executed_on": "ubuntu-latest / linux-sandbox",
       "candidate": "dev/resource-pack",
       "summary": {
-        "validate_pack": "OK (237 arquivos, 187 particulas, 83 flipbooks, 3 subpacks)",
+        "validate_pack": "OK (235 arquivos, 187 particulas, 83 flipbooks, 3 subpacks)",
         "reproducibilidade": "pack regenerado do SHA 8f675ac da Mojang == commitado (workflow Build Resource Pack run 51660519114 success)",
         "minecraft": "NAO TESTADO",
         "dispositivo_alvo": "NAO TESTADO",

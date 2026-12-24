@@ -4,7 +4,7 @@
 
 - ETAPA_ATUAL: Etapa 1 - Resource Pack (v0.1.0 do pack gerado e validado estaticamente).
 - INFRA v0.1.2: APROVADA no Windows PowerShell 5.1 (GitHub Actions run 51659883044): C01-C32 = 32 PASS, 0 FAIL, 0 SKIP. Candidato d97abbc; scripts/ identico a 5ce17b6. Rodada 1 (f109b19) falhou so por bug do teste C29, corrigido. VERSION do projeto nao alterado (0.1.1).
-- PACK 0.1.0: `dist/AvalonBedrockOptimizer.mcpack` (237 arquivos): 187 particulas neutralizadas, 83 flipbooks congelados, subpacks fog 2/3/4 chunks. Ver docs/OTIMIZACOES.md. Validacao ESTATICA aprovada (tools/validate_pack.py + workflow Build Resource Pack). NAO testado no Minecraft, NAO testado no OPPO A6x, FPS NAO medido.
+- PACK 0.1.0: `dist/AvalonBedrockOptimizer.mcpack` (235 arquivos): 187 particulas neutralizadas, 83 flipbooks congelados, subpacks fog 2/3/4 chunks. Ver docs/OTIMIZACOES.md. Validacao ESTATICA aprovada (tools/validate_pack.py + workflow Build Resource Pack). NAO testado no Minecraft, NAO testado no OPPO A6x, FPS NAO medido.
 - PROXIMA_ACAO: usuario instala o .mcpack (docs/INSTALACAO_ANDROID.md) e informa: importou? aviso de erro? subpacks apareceram? FPS subjetivo. Depois: reducao seletiva de texturas (precisa PNG oficiais), entidades, ajuste da lista de particulas mantidas.
 - Pendente: versao estavel do Android exata (min_engine_version 1.20.0 e uma escolha conservadora nao verificada).
 
