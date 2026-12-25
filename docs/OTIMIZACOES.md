@@ -20,15 +20,16 @@ Fonte dos originais: Mojang/bedrock-samples `8f675ac1018d3c170a8cc1027421275c786
 - Valores finais dependem do seu gosto: diga "mais claro" ou "menos claro".
 
 ## Subpacks (Bedrock permite escolher UM por vez; por isso as combinacoes sao subpacks)
-| Subpack | Conteudo |
+| Subpack (pasta) | Conteudo |
 |---|---|
-| (nenhum) | so a Base: particulas, animacoes, agua |
-| `texturas_leves` | 76 texturas de terreno/vegetacao/troncos 16x16 -> 8x8 (PNG e TGA, mesma extensao do original, alfa preservado, filtro box) |
-| `ferramentas_pequenas` | 35 icones (espada, picareta, machado, pa, enxada; madeira a netherite): sprite 16 -> 12 px centrado no quadro 16x16 |
+| (nenhum) | Base: particulas, animacoes, agua |
+| `texturas_leves` | 53 texturas de terreno/vegetacao **simplificadas no mesmo tamanho 16x16** (terra, cascalho, grama, troncos, tabuas, folhas, plantas) |
+| `ferramentas_pequenas` | 35 icones **Avalon** (espada, picareta, machado, pa, enxada x 7 materiais) redesenhados: pegada 12x12 centrada no quadro 16x16, cabo vinho, pomo roxo |
 | `texturas_leves_ferramentas_pequenas` | os dois |
-- Texturas leves: efeito esperado = menos memoria de textura e amostragem; **nao medido**. Risco: tamanhos mistos no atlas e, em Vibrant Visuals, descompasso com `_mers.tga` (nao usado fora de VV). Blocos coloridos (concreto, la) e minerios nao foram reduzidos.
-- Ferramentas pequenas: so reduz o sprite (inclusive na mao, pois o item e extrudado do icone). Nao muda modelo nem mecanica. Reducao visual nao e ganho de FPS.
-- Lanças/outros itens e textura de UI: nao alterados.
+- Simplificacao: paleta reduzida (3-5 cores por grupo), faixa de luminancia do original mantida, alfa identico ao oficial. Nao alteradas: `stone` (ja tem 4 cores), minerios, areia, tijolos, colorido. Efeito de desempenho: **nao medido**; o objetivo principal e coerencia visual (resolucao 16x16 mantida de proposito, D-040).
+- Grama: lateral corrigida (causa em docs/ENGENHARIA_REVERSA.md). Teste de regressao no validador.
+- Ferramentas: desenhadas a mao (`tools/avalon_art.py`), nao reduzidas; nenhuma perda de pixels por filtro. Cristal verde oficial NAO aplicado (D-041).
+- Efeito visual verificado por mim em previa (imagem); **nao** testado no Minecraft.
 
 ## Removido
 - Subpacks de fog 2/3/4 chunks (sem beneficio observado e pior visual).

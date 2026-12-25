@@ -4,6 +4,7 @@ import sys, os, re, json, uuid, zipfile
 sys.path.insert(0, os.path.dirname(__file__))
 import jsonc
 PACK, MCPACK = sys.argv[1], sys.argv[2]
+REF = sys.argv[3] if len(sys.argv) > 3 else None  # resource_pack oficial (opcional): ativa comparacoes com o original
 errs = []
 bad = set()
 def E(m): errs.append(m)
@@ -71,16 +72,39 @@ for f in files:
     if not f.endswith((".png", ".tga")) or f == "pack_icon.png": continue
     im = img(f)
     if f.startswith("textures/particle/") and im.convert("RGBA").getchannel("A").getextrema() != (0, 0): E(f"{f}: nao esta transparente")
-    if "/textures/blocks/" in f and (im.size != (8, 8) or im.mode != "RGBA"): E(f"{f}: bloco leve deve ser 8x8 RGBA")
-    if "/textures/items/" in f and (im.size != (16, 16) or im.mode != "RGBA"): E(f"{f}: ferramenta deve ser 16x16 RGBA")
-    if "/textures/items/" in f and im.getchannel("A").getbbox() is None: E(f"{f}: ferramenta vazia")
+    if "/textures/blocks/" in f:
+        if im.size != (16, 16): E(f"{f}: textura simplificada deve manter 16x16")
+        bm = im.convert("RGBA")
+        if f.endswith(".tga") and any(p[3] == 0 and p[:3] == (0, 0, 0) for p in bm.getdata()) and REF is None:
+            pass  # sem referencia nao da para distinguir; com REF a regressao da grama e verificada abaixo
+        if REF:
+            vp = os.path.join(REF, f.split("/", 2)[2]); vi = Image.open(vp).convert("RGBA")
+            if vi.size != im.size: E(f"{f}: tamanho difere do oficial")
+            elif [p[3] for p in vi.getdata()] != [p[3] for p in bm.getdata()]: E(f"{f}: alfa/mascara difere do oficial (deve ser preservado)")
+            elif len(set(bm.getdata())) > len(set(vi.getdata())): E(f"{f}: mais cores que o original")
+            # regressao v0.2.0: cor dos pixels de alfa 0 (mascara de tinta) nao pode ser zerada
+            z = sum(1 for p in bm.getdata() if p[3] == 0 and p[:3] == (0, 0, 0)); zv = sum(1 for p in vi.getdata() if p[3] == 0 and p[:3] == (0, 0, 0))
+            if z > zv: E(f"{f}: cor de pixels com alfa 0 foi zerada (regressao da grama)")
+    if "/textures/items/" in f:
+        if im.size != (16, 16) or im.mode != "RGBA": E(f"{f}: ferramenta deve ser 16x16 RGBA")
+        bb = im.getchannel("A").getbbox()
+        if bb is None: E(f"{f}: ferramenta vazia")
+        elif not (bb[2] - bb[0] <= 12 and bb[3] - bb[1] <= 12 and 1 <= bb[0] <= 3 and bb[2] <= 15): E(f"{f}: pegada {bb} deve ser <=12x12 e centrada")
+        elif any(p[3] not in (0, 255) for p in im.getdata()): E(f"{f}: alfa deve ser 0 ou 255")
 sp_files = {n: [f for f in files if f.startswith(f"subpacks/{n}/")] for n in names}
 for n, fl in sp_files.items():
     has_b = any("/textures/blocks/" in f for f in fl); has_t = any("/textures/items/" in f for f in fl)
     if (has_b, has_t) != ("texturas_leves" in n, "ferramentas_pequenas" in n): E(f"{n}: conteudo nao corresponde ao nome")
+    if has_t and sum("/textures/items/" in f for f in fl) != 35: E(f"{n}: esperado 35 ferramentas")
     if any(f.split("/", 2)[2] not in ("",) and not f.split("/", 2)[2].startswith("textures/") for f in fl): E(f"{n}: so textures/ e permitido")
 tb = [f.split("/", 2)[2] for f in sp_files.get("texturas_leves", [])]
 if sorted(tb) != sorted(f.split("/", 2)[2] for f in sp_files.get("texturas_leves_ferramentas_pequenas", []) if "/blocks/" in f): E("subpack combinado difere do de texturas")
+# cristal oficial: arquivo original intacto no repositorio (hash)
+import hashlib
+cr = os.path.join(os.path.dirname(os.path.abspath(PACK)), "assets", "official", "avalon_crystal.png")
+if os.path.exists(cr):
+    if hashlib.sha256(open(cr, "rb").read()).hexdigest() != "f7296df5f606ccfcff1793e4164242f9c9dee0c5ec4bed4f8bf683bdb1c6f989": E("cristal oficial foi alterado!")
+else: E("assets/official/avalon_crystal.png ausente")
 # flipbook
 fb = json.load(open(f"{PACK}/textures/flipbook_textures.json"))
 tiles = set()

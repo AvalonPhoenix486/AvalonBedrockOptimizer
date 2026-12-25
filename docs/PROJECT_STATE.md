@@ -2,15 +2,15 @@
 
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.2.0 (gerado, validado estaticamente; NAO testado em jogo).
-- ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI em 2026-12-24).
-- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.2.0 no aparelho e informar o resultado.
-- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); ZIP do codigo-fonte v0.2.0 entregue no chat.
-- INFRA v0.1.2: APROVADA no Windows PS 5.1 (Actions run 51659883044, 32/32). VERSION da infra continua 0.1.1; versao do pack em `PACK_VERSION` (0.2.0).
-- TESTE REAL v0.1.0 (usuario, OPPO A6x): animacoes congeladas OK (tocha, fogueira, lava, fogo, agua, vagalume, portal, magma, algas). Falhas: quebra de bloco (causa: minha lista de excecoes), fuligem do Nether, fog ruim, agua escura. Queda de fluidez em floresta densa com fogo: nao isolada, sem causa atribuida.
-- PACK 0.2.0: ver docs/OTIMIZACOES.md. Base: 194 particulas max_particles 0, texturas de particula transparentes, 83 flipbooks congelados, agua clara (fog de agua + opacidade), sem fog de ceu. Subpacks: texturas_leves, ferramentas_pequenas, combinado.
-- NAO VERIFICADO: fuligem do Nether some? (hipotese via particles.png transparente); opacidade da agua (biomes_client legado); texturas 8x8 no atlas; FPS; versao do jogo no aparelho.
-- PROXIMA_ACAO: usuario testa v0.2.0 e informa (fuligem, quebra, agua clara demais/de menos, subpacks, versao do Minecraft). Ajustar constantes em tools/gen_pack.py.
+- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.3.0 (identidade visual, correcao da grama; validado estaticamente; NAO testado em jogo).
+- ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI; ver TEST_RESULTS.json).
+- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.3.0 (lateral da grama, ferramentas Avalon, texturas simplificadas) e decidir como usar o cristal verde oficial.
+- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); pacote v0.3.0 entregue no chat.
+- PACK 0.3.0 (PACK_VERSION): base = v0.2.0 (194 particulas max_particles 0, texturas de particula transparentes, 83 flipbooks congelados, agua clara, sem fog). Subpacks `texturas_leves` (53 texturas simplificadas 16x16), `ferramentas_pequenas` (35 icones Avalon), combinado. VERSION da infra continua 0.1.1.
+- GRAMA: causa confirmada (alfa de `grass_side.tga` = mascara de tinta; reamostragem pre-multiplicada zerou a cor da terra). Corrigido + teste de regressao no validador. Nao confirmado em jogo.
+- CRISTAL OFICIAL: guardado intacto (`assets/official/avalon_crystal.png`, sha256 f7296df5...f989). NAO aplicado: exige reamostragem de arte 1024x1536; aguarda decisao do proprietario (D-041).
+- NAO VERIFICADO: aparencia das ferramentas e texturas no jogo; fuligem do Nether; opacidade da agua; FPS; versao do Minecraft do aparelho.
+- PROXIMA_ACAO: retorno do teste; decisao sobre o cristal (opcoes em D-041/relatorio).
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).

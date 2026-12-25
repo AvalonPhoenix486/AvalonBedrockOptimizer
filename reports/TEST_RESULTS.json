@@ -175,6 +175,20 @@
         "cases": "32 PASS, 0 FAIL, 0 SKIP"
       },
       "note": "Rodada anterior (51708832270, c03656a) REPROVADA: PROJECT_STATE.md sem linhas exigidas pelo Validate.ps1; corrigido."
+    },
+    {
+      "id": "pack-0.3.0-static-20261225",
+      "timestamp": "2026-12-25",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (Pillow)",
+      "summary": {
+        "validate_pack_com_oficial": "OK (486 arquivos; alfa/tamanho/cores contra o oficial; regressao da grama barrada em teste negativo; hash do cristal)",
+        "previa_visual": "conferida por mim em imagem (ferramentas e 10 texturas); nao e teste no jogo",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      }
     }
   ],
   "pending_windows_tests": [
