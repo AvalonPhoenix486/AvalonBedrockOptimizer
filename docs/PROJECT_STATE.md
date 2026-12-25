@@ -3,6 +3,9 @@
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
 - ETAPA_ATUAL: Etapa 1 - Resource Pack v0.2.0 (gerado, validado estaticamente; NAO testado em jogo).
+- ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI em 2026-12-24).
+- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.2.0 no aparelho e informar o resultado.
+- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); ZIP do codigo-fonte v0.2.0 entregue no chat.
 - INFRA v0.1.2: APROVADA no Windows PS 5.1 (Actions run 51659883044, 32/32). VERSION da infra continua 0.1.1; versao do pack em `PACK_VERSION` (0.2.0).
 - TESTE REAL v0.1.0 (usuario, OPPO A6x): animacoes congeladas OK (tocha, fogueira, lava, fogo, agua, vagalume, portal, magma, algas). Falhas: quebra de bloco (causa: minha lista de excecoes), fuligem do Nether, fog ruim, agua escura. Queda de fluidez em floresta densa com fogo: nao isolada, sem causa atribuida.
 - PACK 0.2.0: ver docs/OTIMIZACOES.md. Base: 194 particulas max_particles 0, texturas de particula transparentes, 83 flipbooks congelados, agua clara (fog de agua + opacidade), sem fog de ceu. Subpacks: texturas_leves, ferramentas_pequenas, combinado.
