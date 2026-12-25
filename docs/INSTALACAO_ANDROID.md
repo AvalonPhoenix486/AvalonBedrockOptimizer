@@ -1,9 +1,10 @@
 # Instalar no Android
 
-1. Baixe `AvalonBedrockOptimizer.mcpack` (pasta `dist/` da branch `dev/resource-pack`, ou artefato do workflow "Build Resource Pack").
-2. Abra o arquivo baixado e escolha Minecraft (ou: Gerenciador de arquivos > toque no .mcpack > abrir com Minecraft). O jogo mostra "Importacao concluida".
-3. Minecraft > Configuracoes > Armazenamento > Pacotes de recursos (ou ao criar/editar o mundo > Pacotes de recursos > Meus pacotes) > ative "Avalon Bedrock Optimizer".
-4. Escolha a visao: toque no pack ativo e selecione o subpack **Fog 2 / 3 / 4 chunks**. Sem escolher, o fog original e mantido.
-5. Em Configuracoes > Video reduza tambem a distancia de renderizacao (fog nao faz isso sozinho).
-6. Se o jogo travar ao importar ou nao mostrar o subpack, envie o texto do erro.
-Desativar: remova o pack da lista de ativos.
+1. Baixe `AvalonBedrockOptimizer.mcpack` (pasta `dist/` da branch `dev/resource-pack` ou artefato do workflow "Build Resource Pack").
+2. Abra o arquivo (toque nele > abrir com Minecraft). Aguarde "Importacao concluida".
+3. Remova ou desative a v0.1.0 antes (mesmo UUID: a nova versao a substitui; se o jogo mantiver a antiga, apague-a em Configuracoes > Armazenamento > Pacotes de recursos).
+4. Ative o pack em Configuracoes > Pacotes de recursos (ou no mundo). Toque no pack ativo e escolha o subpack:
+   - nenhum: particulas + animacoes + agua clara
+   - **Texturas leves**, **Ferramentas pequenas** ou as duas juntas.
+5. Reduza tambem a distancia de renderizacao em Configuracoes > Video (nao ha mais fog no pack).
+6. Se algo falhar, envie o texto do erro e a versao do Minecraft (Configuracoes > Sobre).

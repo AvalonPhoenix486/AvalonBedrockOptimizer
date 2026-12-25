@@ -147,6 +147,20 @@
         "dispositivo_alvo": "NAO TESTADO",
         "fps": "NAO MEDIDO"
       }
+    },
+    {
+      "id": "pack-0.2.0-static-20261224",
+      "timestamp": "2026-12-24",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (Pillow)",
+      "summary": {
+        "validate_pack": "OK (532 arquivos, 194 particulas, 83 flipbooks, 3 subpacks)",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      },
+      "note": "Teste real do usuario so existe para a v0.1.0 (ver PROJECT_STATE)."
     }
   ],
   "pending_windows_tests": [

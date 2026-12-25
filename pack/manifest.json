@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "Avalon Bedrock Optimizer",
-    "description": "Otimizacao extrema: sem particulas, animacoes congeladas, fog curta (subpacks). Aparencia simplificada.",
+    "description": "Sem particulas, animacoes congeladas, agua clara. Subpacks: texturas leves e ferramentas pequenas. Aparencia simplificada.",
     "uuid": "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13",
     "version": [
       0,
-      1,
+      2,
       0
     ],
     "min_engine_version": [
@@ -22,25 +22,25 @@
       "uuid": "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49",
       "version": [
         0,
-        1,
+        2,
         0
       ]
     }
   ],
   "subpacks": [
     {
-      "folder_name": "fog_2",
-      "name": "Fog 2 chunks (32 blocos)",
+      "folder_name": "texturas_leves",
+      "name": "Texturas leves (8x8: terreno e vegetacao)",
       "memory_tier": 0
     },
     {
-      "folder_name": "fog_3",
-      "name": "Fog 3 chunks (48 blocos)",
+      "folder_name": "ferramentas_pequenas",
+      "name": "Ferramentas pequenas",
       "memory_tier": 0
     },
     {
-      "folder_name": "fog_4",
-      "name": "Fog 4 chunks (64 blocos)",
+      "folder_name": "texturas_leves_ferramentas_pequenas",
+      "name": "Texturas leves + Ferramentas pequenas",
       "memory_tier": 0
     }
   ]

@@ -13,6 +13,7 @@
 - Etapa 0: aguardando a validação real da v0.1.2.
 
 ## Próximas
+- v0.2.0: usuario testa no aparelho; ajustar agua/fuligem/texturas conforme o retorno; considerar migrar agua para client_biome; opcional: UI/outros itens, entidades.
 - Teste do .mcpack no Android (usuario) e correcao do que falhar.
 - Texturas: reducao seletiva (obter PNG oficiais, escolher alvos de maior custo, preservar alfa).
 - Verificar versao estavel do Minecraft Android e ajustar min_engine_version.

@@ -2,11 +2,12 @@
 
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: Etapa 1 - Resource Pack (v0.1.0 do pack gerado e validado estaticamente).
-- INFRA v0.1.2: APROVADA no Windows PowerShell 5.1 (GitHub Actions run 51659883044): C01-C32 = 32 PASS, 0 FAIL, 0 SKIP. Candidato d97abbc; scripts/ identico a 5ce17b6. Rodada 1 (f109b19) falhou so por bug do teste C29, corrigido. VERSION do projeto nao alterado (0.1.1).
-- PACK 0.1.0: `dist/AvalonBedrockOptimizer.mcpack` (235 arquivos): 187 particulas neutralizadas, 83 flipbooks congelados, subpacks fog 2/3/4 chunks. Ver docs/OTIMIZACOES.md. Validacao ESTATICA aprovada (tools/validate_pack.py + workflow Build Resource Pack). NAO testado no Minecraft, NAO testado no OPPO A6x, FPS NAO medido.
-- PROXIMA_ACAO: usuario instala o .mcpack (docs/INSTALACAO_ANDROID.md) e informa: importou? aviso de erro? subpacks apareceram? FPS subjetivo. Depois: reducao seletiva de texturas (precisa PNG oficiais), entidades, ajuste da lista de particulas mantidas.
-- Pendente: versao estavel do Android exata (min_engine_version 1.20.0 e uma escolha conservadora nao verificada).
+- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.2.0 (gerado, validado estaticamente; NAO testado em jogo).
+- INFRA v0.1.2: APROVADA no Windows PS 5.1 (Actions run 51659883044, 32/32). VERSION da infra continua 0.1.1; versao do pack em `PACK_VERSION` (0.2.0).
+- TESTE REAL v0.1.0 (usuario, OPPO A6x): animacoes congeladas OK (tocha, fogueira, lava, fogo, agua, vagalume, portal, magma, algas). Falhas: quebra de bloco (causa: minha lista de excecoes), fuligem do Nether, fog ruim, agua escura. Queda de fluidez em floresta densa com fogo: nao isolada, sem causa atribuida.
+- PACK 0.2.0: ver docs/OTIMIZACOES.md. Base: 194 particulas max_particles 0, texturas de particula transparentes, 83 flipbooks congelados, agua clara (fog de agua + opacidade), sem fog de ceu. Subpacks: texturas_leves, ferramentas_pequenas, combinado.
+- NAO VERIFICADO: fuligem do Nether some? (hipotese via particles.png transparente); opacidade da agua (biomes_client legado); texturas 8x8 no atlas; FPS; versao do jogo no aparelho.
+- PROXIMA_ACAO: usuario testa v0.2.0 e informa (fuligem, quebra, agua clara demais/de menos, subpacks, versao do Minecraft). Ajustar constantes em tools/gen_pack.py.
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).

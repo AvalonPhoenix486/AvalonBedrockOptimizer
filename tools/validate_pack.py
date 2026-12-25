@@ -37,36 +37,50 @@ sp = m.get("subpacks", [])
 names = [s["folder_name"] for s in sp]
 if len(set(names)) != len(names) or len({s["name"] for s in sp}) != len(sp): E("subpacks duplicados")
 for s in sp:
-    if not os.path.isdir(f"{PACK}/subpacks/{s['folder_name']}/fogs"): E(f"subpack sem fogs: {s['folder_name']}")
+    if not os.path.isdir(f"{PACK}/subpacks/{s['folder_name']}/textures"): E(f"subpack sem textures: {s['folder_name']}")
 for d in os.listdir(f"{PACK}/subpacks") if os.path.isdir(f"{PACK}/subpacks") else []:
     if d not in names: E(f"pasta de subpack nao declarada: {d}")
-# fog
-ends = {}
+# fog de agua (so a secao water; ceu/clima ficam vanilla)
 for f in files:
-    if f in bad: continue
-    if "/fogs/" in f or f.startswith("fogs/"):
+    if f.startswith("fogs/") and f not in bad:
         d = json.load(open(f"{PACK}/{f}"))["minecraft:fog_settings"]
-        idf = d["description"]["identifier"]
-        if not idf.startswith("minecraft:fog_"): E(f"{f}: identificador fog inesperado")
-        for k, v in d["distance"].items():
-            if "fog_start" in v and "fog_end" in v and v["fog_start"] >= v["fog_end"] and v["fog_end"] != 0: E(f"{f}:{k} start>=end")
-            if k == "air": ends.setdefault(f.split("/")[1], set()).add(v["fog_end"])
-for sp_, e in ends.items():
-    if len(e) != 1: E(f"{sp_}: fog_end do ar inconsistente {e}")
-if sorted(ends) != sorted(names) : E(f"fog de ar ausente em subpacks: {sorted(ends)} vs {names}")
-want = {"fog_2": 32.0, "fog_3": 48.0, "fog_4": 64.0}
-for s_, e in ends.items():
-    if e != {want[s_]}: E(f"{s_} fog_end esperado {want[s_]}, obtido {e}")
-# particulas
+        if not d["description"]["identifier"].startswith("minecraft:fog_"): E(f"{f}: identificador fog inesperado")
+        for k in ("air", "weather"):  # ceu/clima = vanilla (gerados do oficial; aqui so barra os valores da v0.1.0)
+            if d["distance"].get(k, {}).get("fog_end") in (32.0, 48.0, 64.0, 28.8, 43.2, 57.6): E(f"{f}:{k} parece fog curto da v0.1.0")
+        w = d["distance"].get("water", {})
+        if w.get("fog_end") != 128.0 or w.get("fog_start") != 32.0: E(f"{f}: fog de agua inesperado")
+if any(f.startswith("subpacks/") and "/fogs/" in f for f in files): E("fog em subpack: removido na v0.2.0")
+# biomes_client
+bc = json.load(open(f"{PACK}/biomes_client.json"))["biomes"]
+if any(v.get("water_surface_transparency", 0.4) != 0.4 for v in bc.values()): E("biomes_client: opacidade de agua inconsistente")
+# particulas: todas neutralizadas
 ids = set()
 for f in files:
     if f.startswith("particles/") and f not in bad:
-        p = json.load(open(f"{PACK}/{f}"))["particle_effect"]["description"]
+        pe = json.load(open(f"{PACK}/{f}"))["particle_effect"]; p = pe["description"]
         if p["identifier"] in ids: E(f"particula duplicada {p['identifier']}")
         ids.add(p["identifier"])
         if not p["identifier"].startswith("minecraft:"): E(f"{f}: identificador")
         t = p["basic_render_parameters"]
         if "texture" not in t or "material" not in t: E(f"{f}: render params")
+        if pe["components"].get("minecraft:emitter_rate_manual", {}).get("max_particles") != 0: E(f"{f}: max_particles != 0")
+# imagens
+from PIL import Image
+def img(f): return Image.open(f"{PACK}/{f}")
+for f in files:
+    if not f.endswith((".png", ".tga")) or f == "pack_icon.png": continue
+    im = img(f)
+    if f.startswith("textures/particle/") and im.convert("RGBA").getchannel("A").getextrema() != (0, 0): E(f"{f}: nao esta transparente")
+    if "/textures/blocks/" in f and (im.size != (8, 8) or im.mode != "RGBA"): E(f"{f}: bloco leve deve ser 8x8 RGBA")
+    if "/textures/items/" in f and (im.size != (16, 16) or im.mode != "RGBA"): E(f"{f}: ferramenta deve ser 16x16 RGBA")
+    if "/textures/items/" in f and im.getchannel("A").getbbox() is None: E(f"{f}: ferramenta vazia")
+sp_files = {n: [f for f in files if f.startswith(f"subpacks/{n}/")] for n in names}
+for n, fl in sp_files.items():
+    has_b = any("/textures/blocks/" in f for f in fl); has_t = any("/textures/items/" in f for f in fl)
+    if (has_b, has_t) != ("texturas_leves" in n, "ferramentas_pequenas" in n): E(f"{n}: conteudo nao corresponde ao nome")
+    if any(f.split("/", 2)[2] not in ("",) and not f.split("/", 2)[2].startswith("textures/") for f in fl): E(f"{n}: so textures/ e permitido")
+tb = [f.split("/", 2)[2] for f in sp_files.get("texturas_leves", [])]
+if sorted(tb) != sorted(f.split("/", 2)[2] for f in sp_files.get("texturas_leves_ferramentas_pequenas", []) if "/blocks/" in f): E("subpack combinado difere do de texturas")
 # flipbook
 fb = json.load(open(f"{PACK}/textures/flipbook_textures.json"))
 tiles = set()

@@ -19,13 +19,15 @@ jobs:
           git remote add origin https://github.com/Mojang/bedrock-samples
           git config remote.origin.promisor true
           git config remote.origin.partialclonefilter blob:none
-          git sparse-checkout set --no-cone /resource_pack/particles/ /resource_pack/fogs/ /resource_pack/textures/flipbook_textures.json
+          git sparse-checkout set --no-cone /resource_pack/particles/ /resource_pack/fogs/ /resource_pack/textures/flipbook_textures.json /resource_pack/textures/particle/ /resource_pack/textures/blocks/ /resource_pack/textures/items/ /resource_pack/biomes_client.json
           git fetch -q --depth 1 --filter=blob:none origin "$BEDROCK_SAMPLES_SHA"
           git checkout -q FETCH_HEAD
-      - name: Regenerar pack e comparar com o commitado
+      - name: Instalar Pillow
+        run: python3 -m pip install pillow
+      - name: Regenerar pack e comparar com o commitado (JSON byte a byte, PNG/TGA por pixels)
         run: |
           python3 tools/gen_pack.py ref/resource_pack /tmp/pack_regen
-          diff -r pack /tmp/pack_regen && echo "pack reproduzivel"
+          python3 tools/compare_packs.py pack /tmp/pack_regen
       - name: Construir .mcpack
         run: python3 tools/build_pack.py pack /tmp/AvalonBedrockOptimizer.mcpack
       - name: Validar
@@ -39,7 +41,11 @@ jobs:
           assert k('/tmp/AvalonBedrockOptimizer.mcpack') == k('dist/AvalonBedrockOptimizer.mcpack'), 'conteudo difere'
           print('conteudo identico')
           PY
+      - name: ZIP do codigo-fonte
+        run: git archive --format=zip -o /tmp/AvalonBedrockOptimizer-src.zip HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: AvalonBedrockOptimizer-mcpack
-          path: /tmp/AvalonBedrockOptimizer.mcpack
+          name: AvalonBedrockOptimizer-v0.2.0
+          path: |
+            /tmp/AvalonBedrockOptimizer.mcpack
+            /tmp/AvalonBedrockOptimizer-src.zip
