@@ -161,6 +161,20 @@
         "fps": "NAO MEDIDO"
       },
       "note": "Teste real do usuario so existe para a v0.1.0 (ver PROJECT_STATE)."
+    },
+    {
+      "id": "actions-windows-run3-51710410971",
+      "timestamp": "2026-12-24",
+      "source": "github-actions",
+      "category": "windows_ps51_automated",
+      "executed_on": "windows-latest, PowerShell 5.1",
+      "candidate": "38897a4be8b09b04c1bb74aeeee3eb3f3a71daf6",
+      "scripts_baseline": "5ce17b6 (identico)",
+      "summary": {
+        "verdict": "APROVADO",
+        "cases": "32 PASS, 0 FAIL, 0 SKIP"
+      },
+      "note": "Rodada anterior (51708832270, c03656a) REPROVADA: PROJECT_STATE.md sem linhas exigidas pelo Validate.ps1; corrigido."
     }
   ],
   "pending_windows_tests": [
