@@ -250,6 +250,20 @@
         "dispositivo_alvo": "NAO TESTADO",
         "fps": "NAO MEDIDO"
       }
+    },
+    {
+      "id": "windows-ps51-run6-20261226",
+      "timestamp": "2026-12-26",
+      "source": "github-actions",
+      "category": "automated_test",
+      "executed_on": "windows-latest, Windows PowerShell 5.1",
+      "summary": {
+        "run": "51992571298",
+        "candidato": "pack v0.5.0 (commit 2f7dac7), scripts baseline 5ce17b6",
+        "resultado": "success",
+        "build_resource_pack_run": "51992567993 success (regeneracao+compare, validacao com cobertura, mcpack)",
+        "minecraft": "NAO TESTADO"
+      }
     }
   ],
   "pending_windows_tests": [
