@@ -5,8 +5,8 @@ Inventario gerado por `tools/inventory.py` (descoberta automatica no resource_pa
 | Item | Valor |
 |---|---|
 | Recursos de textura de bloco/entidade-bloco no oficial (1.26.70.3) | **1347** (1317 `textures/blocks` + 30 baus/shulkers) |
-| Compativeis com a reducao | **1342** |
-| Convertidos no Performance (e no Performance + Minerios) | **1342 (100%)** |
+| Compativeis com a reducao | **1341** |
+| Convertidos no Performance (e no Performance + Minerios) | **1341 (100%)** |
 | Ainda em 16x16 por excecao | 5 |
 | Blocos funcionais sem reducao | nenhum (fornalha, alto-forno, defumador, bancada, barril, bigorna, rebolo, cortador, mesa de encantamentos, suporte de pocoes, funil, dispensador, ejetor, observador, pistoes, trilhos, portas, alcapoes, alavanca, repetidor, comparador, bau...) - amostra em `docs/evidencias/blocos_funcionais_original_vs_8x8.png` |
 | Blocos cujas faces tem resolucoes diferentes **por causa da reducao** | nenhum (6 ja eram mistos no oficial: bubble_column, decorated_pot, lava, flowing_lava, water, flowing_water) |

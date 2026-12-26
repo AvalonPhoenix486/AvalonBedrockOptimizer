@@ -5,8 +5,8 @@ Limite real do Bedrock: **um subpack por vez** (nao ha combinacao). Por isso cad
 | Rotulo no jogo | Pasta | Texturas de bloco | Minerios |
 |---|---|---|---|
 | Vanilla | `vanilla` | originais | originais |
-| Performance (8x8) | `texturas_leves` | 1342 em 8x8 (todas as compativeis) | 8x8, sem contorno |
-| Performance + Minerios | `texturas_leves_minerios` | 1342 em 8x8 | 8x8, Ore Border 1 px |
+| Performance (8x8) | `texturas_leves` | 1341 em 8x8 (todas as compativeis) | 8x8, sem contorno |
+| Performance + Minerios | `texturas_leves_minerios` | 1341 em 8x8 | 8x8, Ore Border 1 px |
 | Visual | `minerios` | originais | 16x16, Ore Border 1 px |
 
 Em todas: base comum (194 particulas neutralizadas, texturas de particula transparentes, 83 animacoes congeladas, agua clara, sem fog), ferramentas e demais itens originais.

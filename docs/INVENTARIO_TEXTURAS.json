@@ -1,8 +1,8 @@
 {
-  "total": 1347,
+  "total": 1346,
   "blocks": 1317,
-  "entity": 30,
-  "convertiveis": 1342,
+  "entity": 29,
+  "convertiveis": 1341,
   "excecoes": [
     {
       "path": "textures/blocks/conduit_base.png",
@@ -167,7 +167,6 @@
     "32x32": 20,
     "32x512": 1,
     "32x1024": 10,
-    "64x32": 1,
     "64x64": 25,
     "64x704": 2,
     "128x64": 5

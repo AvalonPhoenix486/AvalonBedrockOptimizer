@@ -6,8 +6,8 @@
 - ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI; ver TEST_RESULTS.json).
 - TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.5.0 no 1.26.71.1 (blocos funcionais 8x8, baus/shulkers, Ore Border, grama).
 - ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); pacote v0.5.0 entregue no chat.
-- PACK 0.5.0 (PACK_VERSION): base (194 particulas, texturas de particula transparentes, 83 flipbooks, agua clara, sem fog) + subpacks `vanilla`, `texturas_leves` (1342 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Ferramentas originais. VERSION da infra continua 0.1.1.
-- COBERTURA: 1347 recursos oficiais; 1342 convertidos; 5 excecoes (end_portal, end_gateway, conduit x3). docs/COBERTURA_TEXTURAS.md.
+- PACK 0.5.0 (PACK_VERSION): base (194 particulas, texturas de particula transparentes, 83 flipbooks, agua clara, sem fog) + subpacks `vanilla`, `texturas_leves` (1341 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Ferramentas originais. VERSION da infra continua 0.1.1.
+- COBERTURA: 1346 recursos oficiais; 1341 convertidos; 5 excecoes (end_portal, end_gateway, conduit x3). docs/COBERTURA_TEXTURAS.md.
 - GRAMA: alfa = mascara de tinta preservado no 8x8 (testes + negativos). CRISTAL: intacto, nao aplicado.
 - NAO VERIFICADO: tudo no jogo (8x8 de baus/shulkers como entidade; subpack vanilla; selecao de subpacks); 1.26.71.1 sem tag oficial (ref 1.26.70.3); packs de terceiros nao baixados (docs/INVESTIGACAO_REFERENCIAS.md); FPS.
 - PROXIMA_ACAO: retorno do teste no aparelho; investigar camas/placas/bandeiras se desejado.

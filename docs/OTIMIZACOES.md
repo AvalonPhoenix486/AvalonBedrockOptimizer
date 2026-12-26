@@ -23,7 +23,7 @@ Fonte dos originais: Mojang/bedrock-samples `8f675ac1018d3c170a8cc1027421275c786
 | Opcao no jogo | Pasta | Conteudo (alem da base: particulas, animacoes, agua) |
 |---|---|---|
 | Vanilla | `vanilla` | texturas originais |
-| Performance (8x8) | `texturas_leves` | **1342 texturas** (todos os blocos compativeis, incluindo funcionais, baus e shulkers) com resolucao efetiva 8x8; minerios 8x8 sem contorno |
+| Performance (8x8) | `texturas_leves` | **1341 texturas** (todos os blocos compativeis, incluindo funcionais, baus e shulkers) com resolucao efetiva 8x8; minerios 8x8 sem contorno |
 | Performance + Minerios | `texturas_leves_minerios` | o mesmo, com **Ore Border** nos 21 minerios em 8x8 |
 | Visual | `minerios` | texturas originais + **Ore Border** 16x16 nos 21 minerios |
 - Cobertura, regra de reducao e excecoes: docs/COBERTURA_TEXTURAS.md. Universo = descoberta automatica no oficial (nao ha lista manual).

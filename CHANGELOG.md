@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.5.0 (2026-12-26) - cobertura 8x8 total e Ore Border correto
-- 8x8 para todos os recursos oficiais compativeis: 1342 de 1347 (blocos funcionais, baus e shulkers incluidos); 5 excecoes documentadas. Descoberta automatica, sem lista manual.
+- 8x8 para todos os recursos oficiais compativeis: 1341 de 1346 (blocos funcionais, baus e shulkers incluidos); 5 excecoes documentadas. Descoberta automatica, sem lista manual.
 - Ore Borders: contorno no perimetro da face (antes: fragmentos). 21 minerios (inclui ancient debris e gilded blackstone), 16x16 e 8x8 proprio.
 - Validador de cobertura (inventario, faces, animacoes, alfa, grama, minerios) + 11 novos testes negativos (inclui bloco novo nao convertido).
 - Preservados: subpacks (nomes e funcoes), 194 particulas, 83 animacoes, agua, sem fog, grama, ferramentas originais, cristal.

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import jsonc
 from PIL import Image
 SKIP = re.compile(r"_(mers|normal|heightmap)\.")          # PBR/RTX: nao sao a textura de cor
-ENTITY_BLOCKS = ["textures/entity/chest/*.png", "textures/entity/shulker/*.png"]  # blocos desenhados como entidade (bau, ender, armadilhado, shulker)
+ENTITY_BLOCKS = ["textures/entity/chest/*.png", "textures/entity/shulker/shulker_*.png"]  # blocos desenhados como entidade (bau, ender, armadilhado, shulker)
 EXTRA_ORE = ["ancient_debris_side.png", "ancient_debris_top.png", "gilded_blackstone.png"]  # variantes de minerio sem sufixo _ore
 EXC = {}  # excecoes explicitas {caminho: motivo}; vazio = so regras automaticas
 
