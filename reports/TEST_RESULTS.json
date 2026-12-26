@@ -234,6 +234,22 @@
         "build_resource_pack_run": "51943068863 success",
         "minecraft": "NAO TESTADO"
       }
+    },
+    {
+      "id": "pack-0.5.0-static-20261226",
+      "timestamp": "2026-12-26",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (Pillow)",
+      "summary": {
+        "validate_pack_com_oficial": "OK: cobertura 1342/1342 convertiveis (1347 recursos, 5 excecoes), cada arquivo = halve(oficial), alfa/mascara de tinta, grama, 21 minerios (Ore Border 16/8 = anel; interior intacto), tiras animadas, faces de bloco, contrato de subpacks",
+        "testes_negativos": "OK: 24 casos (13 anteriores + 11 novos: 16x16 esquecida, lateral esquecida, bloco funcional ausente, minerio sem contorno, contorno em fragmentos, alfa alterado vidro/folhas, animada quebrada, interior do Ore Border alterado, bloco novo nao convertido) + controle",
+        "build_reproduzivel": "OK: 2 builds, mesmo sha256",
+        "previa_visual": "conferida por mim em imagem (docs/evidencias); nao e teste no jogo",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      }
     }
   ],
   "pending_windows_tests": [

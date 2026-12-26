@@ -27,13 +27,30 @@ def mut_particle_tex(p):
     f = [x for x in os.listdir(p + "pack/textures/particle")][0]; Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(p + "pack/textures/particle/" + f)
 def mut_crystal(p): open(p + "assets/official/avalon_crystal.png", "ab").write(b"x")
 def mut_vanilla(p): shutil.copy(REF + "/textures/blocks/stone.png", p + SP + "vanilla/stone.png")
-MUT = [mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
-def run(p):
+BL = "textures/blocks/"
+def mut_forgot_texture(p): shutil.copy(REF + "/" + BL + "stone_granite.png", p + SP + "texturas_leves/" + BL + "stone_granite.png")  # 16x16 esquecida
+def mut_forgot_side(p): shutil.copy(REF + "/" + BL + "furnace_side.png", p + SP + "texturas_leves/" + BL + "furnace_side.png")  # lateral da fornalha esquecida
+def mut_functional_missing(p): os.remove(p + SP + "texturas_leves_minerios/" + BL + "blast_furnace_front_off.png")  # bloco funcional nao convertido
+def mut_ore_variant_plain(p): shutil.copy(REF + "/" + BL + "deepslate/deepslate_gold_ore.png", p + SP + "minerios/" + BL + "deepslate/deepslate_gold_ore.png")
+def mut_ore_fragment_outline(p):  # contorno nos fragmentos em vez do perimetro
+    f = p + SP + "minerios/" + BL + "diamond_ore.png"; im = Image.open(f).convert("RGBA")
+    for xy in ((5, 5), (6, 5), (7, 6), (9, 9)): im.putpixel(xy, (10, 10, 10, 255))
+    im.save(f)
+def mut_alpha(p):
+    f = p + SP + "texturas_leves/" + BL + "glass.png"; im = Image.open(f).convert("RGBA"); px = im.load(); px[3, 3] = px[3, 3][:3] + (7,); im.save(f)
+def mut_alpha_leaves(p):
+    f = p + SP + "texturas_leves/" + BL + "leaves_oak.tga"; im = Image.open(f).convert("RGBA"); px = im.load(); px[2, 2] = px[2, 2][:3] + (255 - px[2, 2][3],); im.save(f, "TGA")
+def mut_animated(p):  # tira animada com altura quebrada
+    f = p + SP + "texturas_leves/" + BL + "fire_0.png"; im = Image.open(f); im.crop((0, 0, im.width, im.height - 3)).save(f)
+def mut_ore_border_inner(p):  # contorno do 8x8 com pixel interior alterado
+    f = p + SP + "texturas_leves_minerios/" + BL + "iron_ore.png"; im = Image.open(f).convert("RGBA"); im.putpixel((3, 3), (0, 0, 0, 255)); im.save(f)
+MUT = [mut_forgot_texture, mut_forgot_side, mut_functional_missing, mut_ore_variant_plain, mut_ore_fragment_outline, mut_alpha, mut_alpha_leaves, mut_animated, mut_ore_border_inner, mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
+def run(p, ref=None):
     mc = p + "x.mcpack"
     with zipfile.ZipFile(mc, "w") as z:
         for r, _, fs in os.walk(p + "pack"):
             for f in fs: z.write(os.path.join(r, f), os.path.relpath(os.path.join(r, f), p + "pack").replace(os.sep, "/"))
-    return subprocess.run([sys.executable, "-W", "ignore", ROOT + "/tools/validate_pack.py", p + "pack", mc, REF], capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-W", "ignore", ROOT + "/tools/validate_pack.py", p + "pack", mc, ref or REF], capture_output=True, text=True)
 bad = 0
 for m in [None] + MUT:
     t = tempfile.mkdtemp() + "/"; shutil.copytree(ROOT + "/pack", t + "pack"); shutil.copytree(ROOT + "/assets", t + "assets")
@@ -41,4 +58,9 @@ for m in [None] + MUT:
     r = run(t); passed = r.returncode == 0; want = m is None
     print(("OK  " if passed == want else "FALHA"), "controle (sem mutacao) aprovado" if m is None else f"{m.__name__} reprovado" if not passed else f"{m.__name__} NAO detectado")
     bad += passed != want; shutil.rmtree(t)
+# bloco novo no oficial (futura versao) sem conversao no pack: precisa ser detectado
+t = tempfile.mkdtemp() + "/"; shutil.copytree(ROOT + "/pack", t + "pack"); shutil.copytree(ROOT + "/assets", t + "assets")
+shutil.copytree(REF, t + "ref"); shutil.copy(REF + "/textures/blocks/stone.png", t + "ref/textures/blocks/bloco_novo_1_99.png")
+r = run(t, t + "ref"); passed = r.returncode == 0
+print("OK  " if not passed else "FALHA", "bloco_novo_nao_convertido reprovado" if not passed else "bloco novo NAO detectado"); bad += passed; shutil.rmtree(t)
 sys.exit(1 if bad else 0)

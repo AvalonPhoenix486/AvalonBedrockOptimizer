@@ -2,16 +2,15 @@
 
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.4.0 (8x8 recuperado, ferramentas originais, contorno de minerios, subpacks estaveis; validado estaticamente; NAO testado em jogo).
+- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.5.0 (8x8 em todos os recursos de bloco compativeis; Ore Border no perimetro; validado estaticamente; NAO testado em jogo).
 - ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI; ver TEST_RESULTS.json).
-- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.4.0 no 1.26.71.1 (8x8, grama, minerios, selecao dos 4 subpacks).
-- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); pacote v0.4.0 entregue no chat.
-- PACK 0.4.0 (PACK_VERSION): base (194 particulas max_particles 0, texturas de particula transparentes, 83 flipbooks, agua clara, sem fog) + subpacks `vanilla`, `texturas_leves` (84 texturas 8x8 + minerios 8x8), `texturas_leves_minerios`, `minerios` (docs/SUBPACKS.md). Ferramentas originais. VERSION da infra continua 0.1.1.
-- GRAMA: alfa = mascara de tinta; 8x8 preserva alfa e RGB (testes no validador e negativos). Nao confirmado em jogo.
-- CRISTAL OFICIAL: intacto (`assets/official/avalon_crystal.png`, sha256 f7296df5...f989), nao aplicado.
-- INFO CONTEXTUAL: nao implementada; viabilidade em docs/VIABILIDADE_INFO_CONTEXTUAL.md (exige complemento BP + Script API; luz e combustivel sem fonte).
-- NAO VERIFICADO: aparencia no jogo; 'vanilla' selecionavel; fuligem do Nether; opacidade da agua; FPS; textos de 1.26.71.1 sem tag oficial (ref 1.26.70.3).
-- PROXIMA_ACAO: retorno do teste no aparelho; decidir complemento "Avalon Info".
+- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.5.0 no 1.26.71.1 (blocos funcionais 8x8, baus/shulkers, Ore Border, grama).
+- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); pacote v0.5.0 entregue no chat.
+- PACK 0.5.0 (PACK_VERSION): base (194 particulas, texturas de particula transparentes, 83 flipbooks, agua clara, sem fog) + subpacks `vanilla`, `texturas_leves` (1342 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Ferramentas originais. VERSION da infra continua 0.1.1.
+- COBERTURA: 1347 recursos oficiais; 1342 convertidos; 5 excecoes (end_portal, end_gateway, conduit x3). docs/COBERTURA_TEXTURAS.md.
+- GRAMA: alfa = mascara de tinta preservado no 8x8 (testes + negativos). CRISTAL: intacto, nao aplicado.
+- NAO VERIFICADO: tudo no jogo (8x8 de baus/shulkers como entidade; subpack vanilla; selecao de subpacks); 1.26.71.1 sem tag oficial (ref 1.26.70.3); packs de terceiros nao baixados (docs/INVESTIGACAO_REFERENCIAS.md); FPS.
+- PROXIMA_ACAO: retorno do teste no aparelho; investigar camas/placas/bandeiras se desejado.
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).

@@ -67,7 +67,7 @@ for f in files:
         if pe["components"].get("minecraft:emitter_rate_manual", {}).get("max_particles") != 0: E(f"{f}: max_particles != 0")
 # imagens
 from PIL import Image
-import gen_pack as G, ore_outline as OO
+import gen_pack as G, ore_border as OO, inventory as INV
 def img(f): return Image.open(f"{PACK}/{f}")
 CONTRATO = ["vanilla", "texturas_leves", "texturas_leves_minerios", "minerios"]  # contrato estavel (docs/SUBPACKS.md)
 if names != CONTRATO: E(f"subpacks fora do contrato estavel: {names}")
@@ -80,53 +80,78 @@ sp_files = {n: sorted(f.split("/", 2)[2] for f in files if f.startswith(f"subpac
 for n, fl in sp_files.items():
     if any(not (x.startswith("textures/") or x == "LEIA-ME.txt") for x in fl): E(f"{n}: so textures/ (e LEIA-ME no vanilla) e permitido")
 if sp_files.get("vanilla") != ["LEIA-ME.txt"]: E("vanilla deve conter apenas LEIA-ME.txt")
-tb = lambda n: [x for x in sp_files.get(n, []) if x.startswith("textures/blocks/")]
+tb = lambda n: [x for x in sp_files.get(n, []) if x != "LEIA-ME.txt"]
 if sorted(tb("texturas_leves")) != sorted(tb("texturas_leves_minerios")): E("Performance e Performance+Minerios devem ter os mesmos arquivos")
-if any(not x.endswith("_ore.png") for x in tb("minerios")) or len(tb("minerios")) != 18: E("Visual deve conter somente os 18 minerios")
-gold = {"textures/blocks/" + n for n in open(os.path.join(os.path.dirname(__file__), "..", "tests", "golden", "v020_lite_files.txt")).read().split()}
-miss = gold - set(tb("texturas_leves"))
-if miss: E(f"Performance perdeu {len(miss)} arquivos 8x8 da v0.2.0: {sorted(miss)[:5]}")
+COV = {}
 if REF:
-    B = os.path.join(REF, "textures", "blocks")
-    ore_rel = {"textures/blocks/" + os.path.relpath(x, B).replace(os.sep, "/") for x in __import__("glob").glob(B + "/**/*_ore.png", recursive=True)}
+    inv = INV.inventory(REF); byp = {it["path"]: it for it in inv}
+    conv = {it["path"] for it in inv if it["convert"]}; ores = {it["path"] for it in inv if it["ore"]}
+    # --- cobertura: tudo que o inventario oficial marca como convertivel precisa estar no Performance (descoberta automatica, sem lista manual)
+    for n in ("texturas_leves", "texturas_leves_minerios"):
+        have = set(tb(n))
+        for x in sorted(conv - have): E(f"{n}: recurso oficial convertivel NAO convertido: {x}")
+        for x in sorted(have - conv): E(f"{n}: arquivo fora do inventario/excecao: {x}")
+    if set(tb("minerios")) != ores: E(f"Visual deve conter exatamente os {len(ores)} minerios do inventario")
+    def ore_args(rel):
+        bp = G.ore_base(rel); return OO.process(Image.open(f"{REF}/{rel}"), Image.open(f"{REF}/{bp}") if bp else None, G.halve)
+    def ring_ok(tag, got, exp_interior, size):
+        """contorno so no perimetro da face: pixels fora do anel iguais ao interior sem contorno; alfa intacto"""
+        rg = set(OO.ring(size)); gp, ep = got.load(), exp_interior.load()
+        if got.size != exp_interior.size: E(f"{tag}: tamanho"); return
+        for y in range(size[1]):
+            for x in range(size[0]):
+                if (x, y) not in rg and gp[x, y] != ep[x, y]: E(f"{tag}: pixel interior alterado em ({x},{y}) (contorno nos fragmentos? so o perimetro da face pode mudar)"); return
+                if gp[x, y][3] != ep[x, y][3]: E(f"{tag}: alfa alterado"); return
+        if all(gp[p] == ep[p] for p in rg): E(f"{tag}: sem contorno no perimetro")
     for n in names:
         for x in tb(n):
-            rel = x[len("textures/blocks/"):]; off = os.path.join(B, rel); got = Image.open(f"{PACK}/subpacks/{n}/{x}").convert("RGBA")
-            if not os.path.isfile(off): E(f"{n}/{x}: sem correspondente oficial"); continue
-            vi = Image.open(off).convert("RGBA"); w, h = vi.size; is_ore = x in ore_rel
-            if n == "minerios":
-                if got.size != vi.size: E(f"{n}/{x}: Visual deve manter {vi.size}")
-                if [p[3] for p in got.getdata()] != [p[3] for p in vi.getdata()]: E(f"{n}/{x}: alfa alterado")
-                r = OO.process(vi, Image.open(os.path.join(B, ("deepslate/deepslate.png" if os.path.basename(rel).startswith("deepslate_") else "netherrack.png" if os.path.basename(rel) in ("nether_gold_ore.png", "quartz_ore.png") else "stone.png"))))
-                if list(got.getdata()) != list(r["o16_out"].getdata()): E(f"{n}/{x}: difere do contorno 16x16 esperado")
-                ch = [p for p, a in zip(got.getdata(), vi.getdata()) if p != a]
-                if not ch or len({p[:3] for p in ch}) != 1: E(f"{n}/{x}: contorno ausente ou com varias cores")
-                if any(vi.getpixel(q) != got.getpixel(q) for q in r["mask16"]): E(f"{n}/{x}: pixels de minerio alterados")
+            if x not in byp: continue
+            it = byp[x]; got = Image.open(f"{PACK}/subpacks/{n}/{x}").convert("RGBA"); vi = Image.open(f"{REF}/{x}").convert("RGBA"); w, h = vi.size; tag = f"{n}/{x}"
+            if it["ore"]:
+                r = ore_args(x)
+                if n == "minerios":
+                    if list(got.getdata()) != list(r["o16_b"].getdata()): E(f"{tag}: difere do Ore Border 16x16 esperado")
+                    ring_ok(tag, got, vi, vi.size)
+                    rc = {got.getpixel(p)[:3] for p in OO.ring(vi.size)}
+                    if len(rc) != 1: E(f"{tag}: o contorno deve ter uma unica cor ({len(rc)})")
+                elif n == "texturas_leves":
+                    if list(got.getdata()) != list(r["o8"].getdata()): E(f"{tag}: minerio 8x8 difere do esperado")
+                    if got.size != (w // 2, h // 2): E(f"{tag}: tamanho {got.size}")
+                else:
+                    if list(got.getdata()) != list(r["o8_b"].getdata()): E(f"{tag}: Ore Border 8x8 difere do esperado")
+                    ring_ok(tag, got, r["o8"], r["o8"].size)
                 continue
-            if got.size != (w // 2, h // 2): E(f"{n}/{x}: tamanho {got.size} != {(w // 2, h // 2)} (8x8 efetivo)"); continue
-            if is_ore:
-                base = ("deepslate/deepslate.png" if os.path.basename(rel).startswith("deepslate_") else "netherrack.png" if os.path.basename(rel) in ("nether_gold_ore.png", "quartz_ore.png") else "stone.png")
-                r = OO.process(vi, Image.open(os.path.join(B, base)))
-                if list(got.getdata()) != list(r["o8_out" if n.endswith("minerios") else "o8"].getdata()): E(f"{n}/{x}: minerio 8x8 difere do esperado")
-                if len(r["mask8"]) < 5: E(f"{n}/{x}: fragmentos minerais perdidos no 8x8")
-                continue
-            if list(got.getdata()) != list(G.halve(vi).getdata()): E(f"{n}/{x}: difere de halve(oficial)")
-            # propriedades independentes de halve(): alfa e RGB de alfa 0
-            sv, sg = vi.load(), got.load()
+            if n == "minerios": E(f"{tag}: Visual so pode ter minerios"); continue
+            if got.size != (w // 2, h // 2): E(f"{tag}: tamanho {got.size} != {(w // 2, h // 2)} (8x8 efetivo, mesma proporcao)"); continue
+            if list(got.getdata()) != list(G.halve(vi).getdata()): E(f"{tag}: difere de halve(oficial)")
+            sv, sg = vi.load(), got.load(); bad_px = None
             for yy in range(h // 2):
                 for xx in range(w // 2):
                     c = [sv[2 * xx + i, 2 * yy + j] for i in (0, 1) for j in (0, 1)]
-                    if all(p[3] in (0, 255) for p in c):
-                        on = sum(p[3] == 255 for p in c)
-                        if sg[xx, yy][3] != (255 if on >= 2 else 0): E(f"{n}/{x}: alfa/mascara de tinta alterado em ({xx},{yy})"); break
-                    if sg[xx, yy][:3] == (0, 0, 0) and sg[xx, yy][3] == 0 and any(p[3] == 0 and p[:3] != (0, 0, 0) for p in c) and sum(p[3] == 0 for p in c) >= 2: E(f"{n}/{x}: RGB de alfa 0 zerado em ({xx},{yy}) (regressao da grama)"); break
-                else: continue
-                break
-            if rel == "grass_side.tga":  # lateral: terra (alfa 0) mantem cor; grama (alfa 255) mantem mascara
+                    if all(p[3] in (0, 255) for p in c) and sg[xx, yy][3] != (255 if sum(p[3] == 255 for p in c) >= 2 else 0): bad_px = f"alfa/mascara de tinta alterado em ({xx},{yy})"
+                    elif sg[xx, yy][:3] == (0, 0, 0) and sg[xx, yy][3] == 0 and sum(p[3] == 0 for p in c) >= 2 and any(p[3] == 0 and p[:3] != (0, 0, 0) for p in c): bad_px = f"RGB de alfa 0 zerado em ({xx},{yy}) (regressao da grama)"
+                    if bad_px: break
+                if bad_px: break
+            if bad_px: E(f"{tag}: {bad_px}")
+            if x == "textures/blocks/grass_side.tga":  # lateral: terra (alfa 0) mantem cor; grama (alfa 255) mantem mascara
                 dv = [p[:3] for p in vi.getdata() if p[3] == 0]; dg = [p[:3] for p in got.getdata() if p[3] == 0]
                 mv = [sum(c[k] for c in dv) / len(dv) for k in range(3)]; mg = [sum(c[k] for c in dg) / len(dg) for k in range(3)]
-                if max(abs(a - b) for a, b in zip(mv, mg)) > 12: E(f"{n}/{x}: cor media da terra mudou {mv} -> {mg}")
-                if not any(p[3] == 255 for p in got.getdata()): E(f"{n}/{x}: sem mascara de grama")
+                if max(abs(a - b) for a, b in zip(mv, mg)) > 12: E(f"{tag}: cor media da terra mudou {mv} -> {mg}")
+                if not any(p[3] == 255 for p in got.getdata()): E(f"{tag}: sem mascara de grama")
+    # --- animacoes: tira de quadros quadrados continua com altura multipla da largura apos a reducao
+    for e in json.load(open(f"{PACK}/textures/flipbook_textures.json")):
+        fp = e["flipbook_texture"]
+        for ext in (".png", ".tga"):
+            rel = fp + ext
+            if rel in conv and rel in set(tb("texturas_leves")):
+                w0, h0 = byp[rel]["w"], byp[rel]["h"]; w1, h1 = Image.open(f"{PACK}/subpacks/texturas_leves/{rel}").size
+                if (h0 % w0 == 0) and (h1 % w1 != 0 or h1 // w1 != h0 // w0): E(f"{rel}: tira animada com quadros quebrados apos a reducao ({w1}x{h1})")
+    # --- faces do mesmo bloco: nenhuma pode ter ficado com resolucao diferente por causa da reducao
+    mixed, unconv, mixed0 = INV.face_report(REF, inv)
+    new_mixed = sorted(set(mixed) - set(mixed0))
+    if new_mixed: E(f"blocos com faces de resolucoes diferentes criadas pela reducao: {new_mixed}")
+    COV = {"recursos": len(inv), "convertiveis": len(conv), "convertidos": len(set(tb("texturas_leves")) & conv), "excecoes": [it["path"] for it in inv if not it["convert"]],
+           "blocos_com_face_nao_convertida": unconv, "blocos_faces_mistas_vanilla": len(mixed0), "minerios": len(ores)}
 # cristal oficial: arquivo original intacto no repositorio (hash)
 import hashlib
 cr = os.path.join(os.path.dirname(os.path.abspath(PACK)), "assets", "official", "avalon_crystal.png")
@@ -150,6 +175,7 @@ with zipfile.ZipFile(MCPACK) as z:
     if zn != files: E(f"conteudo do mcpack difere de pack/ ({len(zn)} vs {len(files)})")
     if "manifest.json" not in zn: E("manifest.json fora da raiz")
     if any(n.startswith("/") or ".." in n.split("/") or "\\" in n for n in zn): E("caminho inseguro no zip")
+print("COBERTURA", COV)
 print(f"arquivos={len(files)} particulas={len(ids)} flipbook={len(fb)} subpacks={names}")
 if errs:
     print("FALHAS:"); [print(" -", x) for x in errs]; sys.exit(1)
