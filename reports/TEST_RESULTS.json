@@ -220,6 +220,20 @@
         "dispositivo_alvo": "NAO TESTADO",
         "fps": "NAO MEDIDO"
       }
+    },
+    {
+      "id": "windows-ps51-run5-20261226",
+      "timestamp": "2026-12-26",
+      "source": "github-actions",
+      "category": "automated_test",
+      "executed_on": "windows-latest, Windows PowerShell 5.1",
+      "summary": {
+        "run": "51943080715",
+        "candidato": "8f100ad9bf22 (pack v0.4.0), scripts baseline 5ce17b6",
+        "resultado": "success",
+        "build_resource_pack_run": "51943068863 success",
+        "minecraft": "NAO TESTADO"
+      }
     }
   ],
   "pending_windows_tests": [
