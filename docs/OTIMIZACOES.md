@@ -19,17 +19,17 @@ Fonte dos originais: Mojang/bedrock-samples `8f675ac1018d3c170a8cc1027421275c786
 - Ajuste fino: constantes `WATER_START/WATER_END/WATER_OPACITY` em `tools/gen_pack.py`.
 - Valores finais dependem do seu gosto: diga "mais claro" ou "menos claro".
 
-## Subpacks (Bedrock permite escolher UM por vez; por isso as combinacoes sao subpacks)
-| Subpack (pasta) | Conteudo |
-|---|---|
-| (nenhum) | Base: particulas, animacoes, agua |
-| `texturas_leves` | 53 texturas de terreno/vegetacao **simplificadas no mesmo tamanho 16x16** (terra, cascalho, grama, troncos, tabuas, folhas, plantas) |
-| `ferramentas_pequenas` | 35 icones **Avalon** (espada, picareta, machado, pa, enxada x 7 materiais) redesenhados: pegada 12x12 centrada no quadro 16x16, cabo vinho, pomo roxo |
-| `texturas_leves_ferramentas_pequenas` | os dois |
-- Simplificacao: paleta reduzida (3-5 cores por grupo), faixa de luminancia do original mantida, alfa identico ao oficial. Nao alteradas: `stone` (ja tem 4 cores), minerios, areia, tijolos, colorido. Efeito de desempenho: **nao medido**; o objetivo principal e coerencia visual (resolucao 16x16 mantida de proposito, D-040).
-- Grama: lateral corrigida (causa em docs/ENGENHARIA_REVERSA.md). Teste de regressao no validador.
-- Ferramentas: desenhadas a mao (`tools/avalon_art.py`), nao reduzidas; nenhuma perda de pixels por filtro. Cristal verde oficial NAO aplicado (D-041).
-- Efeito visual verificado por mim em previa (imagem); **nao** testado no Minecraft.
+## Subpacks (contrato estavel: ver docs/SUBPACKS.md)
+| Opcao no jogo | Pasta | Conteudo (alem da base: particulas, animacoes, agua) |
+|---|---|---|
+| Vanilla | `vanilla` | texturas originais |
+| Performance (8x8) | `texturas_leves` | 84 texturas de bloco com **resolucao efetiva 8x8** (conjunto da v0.2.0 + tabuas + ardosia) e os 18 minerios em 8x8 sem contorno |
+| Performance + Minerios | `texturas_leves_minerios` | o mesmo conjunto 8x8, com os 18 minerios 8x8 **com contorno de 1 px** (desenho 8x8 proprio, nao reducao do 16x16 contornado) |
+| Visual | `minerios` | texturas originais + 18 minerios 16x16 com contorno de 1 px |
+- 8x8: caixa 2x2 por celula. Texturas com alfa 0/255 (mascara de tinta de bioma em `.tga`, transparencia em plantas): alfa = classe majoritaria da celula (empate = 255) e RGB = media dessa classe, **nunca zerado** (causa da grama escura da v0.2.0). Regra no validador.
+- Minerios: pixels que nao pertencem a textura-base (stone / deepslate / netherrack) formam a mascara; contorno = 1 px nos vizinhos 4-conectados da mascara, so sobre pixels de fundo, cor = media da base x 0,42 (16x16) ou x 0,70 (8x8, revisado visualmente para nao pesar). Sem overlay, particula, brilho ou luz. `ancient_debris` e `gilded_blackstone` nao sao `*_ore`: fora.
+- Ferramentas: **originais** (nenhum override de `textures/items`). As 35 ferramentas Avalon foram removidas definitivamente (D-043).
+- Efeito de desempenho: **nao medido**. Visual verificado em previa (docs/evidencias/); **nao** testado no Minecraft.
 
 ## Removido
 - Subpacks de fog 2/3/4 chunks (sem beneficio observado e pior visual).

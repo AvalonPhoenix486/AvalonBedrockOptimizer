@@ -2,7 +2,7 @@ name: Build Resource Pack
 on:
   push:
     branches: ['dev/**']
-    paths: ['tools/**', 'pack/**', 'dist/**', '.github/workflows/build-pack.yml']
+    paths: ['tools/**', 'pack/**', 'dist/**', 'tests/**', 'assets/**', '.github/workflows/build-pack.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,8 @@ jobs:
         run: python3 tools/build_pack.py pack /tmp/AvalonBedrockOptimizer.mcpack
       - name: Validar
         run: python3 tools/validate_pack.py pack /tmp/AvalonBedrockOptimizer.mcpack ref/resource_pack
+      - name: Testes negativos (cada regressao conhecida precisa ser reprovada)
+        run: python3 tests/test_negative.py ref/resource_pack
       - name: Mcpack commitado tem o mesmo conteudo do reconstruido (bytes do deflate variam entre versoes de zlib)
         run: |
           python3 tools/validate_pack.py pack dist/AvalonBedrockOptimizer.mcpack ref/resource_pack
@@ -47,7 +49,7 @@ jobs:
         run: git archive --format=zip -o /tmp/AvalonBedrockOptimizer-src.zip HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: AvalonBedrockOptimizer-v0.3.0
+          name: AvalonBedrockOptimizer-v0.4.0
           path: |
             /tmp/AvalonBedrockOptimizer.mcpack
             /tmp/AvalonBedrockOptimizer-src.zip

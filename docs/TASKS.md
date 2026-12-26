@@ -5,6 +5,9 @@
 - Auditoria v0.1.1: transações persistentes + `-Recover`; backups sem seguir links; Restore em staging com limites; atualizações normal x infraestrutura; hash do ZIP via chat; fixtures (48), `Test-Infrastructure.ps1`, `model_recovery.py`.
 - Revisão estática e testes de sandbox (lint, espelho de regras, modelo do protocolo).
 
+## Concluidas (2026-12-26)
+- Pack 0.4.0: 8x8 recuperado, ferramentas originais, contorno de minerios 16/8, subpacks estaveis, validador e testes negativos, viabilidade documentada.
+
 ## Concluidas (2026-12-24)
 - Infra v0.1.2 aprovada no Windows PS 5.1 (CI, 32/32). Pack 0.1.0 gerado (particulas, flipbook, fog por subpacks), build reproduzivel, validador, .mcpack publicado em dist/.
 
@@ -13,6 +16,7 @@
 - Etapa 0: aguardando a validação real da v0.1.2.
 
 ## Próximas
+- Teste da v0.4.0 no aparelho (1.26.71.1); complemento "Avalon Info" (BP + Script API) se aprovado.
 - v0.2.0: usuario testa no aparelho; ajustar agua/fuligem/texturas conforme o retorno; considerar migrar agua para client_biome; opcional: UI/outros itens, entidades.
 - Teste do .mcpack no Android (usuario) e correcao do que falhar.
 - Texturas: reducao seletiva (obter PNG oficiais, escolher alvos de maior custo, preservar alfa).

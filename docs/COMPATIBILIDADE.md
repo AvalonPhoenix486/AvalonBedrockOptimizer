@@ -1,4 +1,8 @@
-# Compatibilidade (v0.2.0)
+# Compatibilidade (v0.4.0)
+
+- Versao do jogo do usuario: **1.26.71.1**. O ultimo exemplo oficial publicado (bedrock-samples) e a tag `v1.26.70.3` (= SHA pinado); **nao existe tag 1.26.71.x**, entao a lista de minerios/texturas de 1.26.71.1 nao pode ser verificada contra um exemplo publicado. Uma textura nova dessa versao ficaria sem override (visual vanilla, sem erro).
+- Formatos que continuam validos por evidencia: manifest v2, subpacks com `memory_tier`, particula 1.10.0, fog e flipbook (v0.1.0-v0.3.0 importaram no aparelho). Nao verificado no 1.26.71.1: `biomes_client.json` legado (pode estar ignorado), comportamento de subpack vazio (`vanilla`).
+
 
 - Fonte oficial: Mojang/bedrock-samples `8f675ac` (2026-12-08; manifest de exemplo com `min_engine_version [1, 26, 70]`, ou seja, mais novo que o jogo estavel).
 - Documentacao oficial consultada: bedrock.dev lista a versao estavel como **1.26.40.5** (pagina Water, canal stable). O pack de referencia FPS Optimizer 2.10.0 declara `min_engine_version 1.26.40`; o ZN Pack V7, 1.26.0.

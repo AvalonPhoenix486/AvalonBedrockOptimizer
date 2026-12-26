@@ -1,14 +1,14 @@
-"""Gera pack/ (v0.2.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
+"""Gera pack/ (v0.4.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
 Uso: python3 tools/gen_pack.py <bedrock-samples>/resource_pack <saida pack/>
 Fonte pinada: Mojang/bedrock-samples 8f675ac1018d3c170a8cc1027421275c7867ad2b
 Requer Pillow (so para texturas). Nenhum arquivo de packs de terceiros e usado.
 """
 import sys, os, re, json, shutil, glob, struct, zlib
 sys.path.insert(0, os.path.dirname(__file__))
-import jsonc, simplify as simp, avalon_art
+import jsonc, ore_outline as ores
 from PIL import Image
 
-PACK_VERSION = [0, 3, 0]
+PACK_VERSION = [0, 4, 0]
 MIN_ENGINE = [1, 20, 0]  # NAO verificado contra a versao do jogo; v0.1.0 importou no aparelho-alvo (ver docs/COMPATIBILIDADE.md)
 UUID_PACK = "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13"
 UUID_MOD = "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49"
@@ -16,22 +16,44 @@ FREEZE_TICKS = 1000000
 # agua: fog de agua (nao e fog de ceu). Vanilla: fim 60 + transicao escura de 30 s.
 WATER_START, WATER_END = 32.0, 128.0
 WATER_OPACITY = 0.4  # vanilla 0.65 em biomes_client.json (semantica = opacidade, nao verificada em jogo)
-TOOL_KINDS = {"sword": "sword", "pickaxe": "pickaxe", "axe": "axe", "shovel": "shovel", "hoe": "hoe"}
-TOOL_MATS = ("wood", "stone", "copper", "iron", "gold", "diamond", "netherite")
-TOOLS = [(f"{m}_{t}", t, m) for m in TOOL_MATS for t in TOOL_KINDS]
-# simplificacao seletiva SEM mudar tamanho: (regex do nome, cores, grupos, suavizar). Alfa preservado exatamente.
-SIMPLIFY = [
-    (r"^(dirt|coarse_dirt)$", 4, None, True), (r"^gravel$", 4, None, True),  # stone.png ja tem 4 cores: nao alterada
-    (r"^cobblestone$", 4, None, False), (r"^grass_top$", 5, None, True), (r"^grass_side$", 4, "mask", False),
-    (r"^grass_side_carried$", 4, None, False), (r"^planks_.*$", 4, None, False),
-    (r"^log_.*$", 4, None, False), (r"^leaves_.*$", 3, "mask", False),
-    (r"^(tallgrass|fern|fern_carried|tallgrass_carried|double_plant_grass_.*|vine|vine_carried)$", 3, None, False),
-]
-SUBPACKS = {  # nome -> (rotulo, texturas simplificadas, ferramentas Avalon)  [nomes de pasta mantidos desde a v0.2.0]
-    "texturas_leves": ("Texturas simplificadas (mesmo tamanho)", True, False),
-    "ferramentas_pequenas": ("Ferramentas Avalon (menores)", False, True),
-    "texturas_leves_ferramentas_pequenas": ("Texturas simplificadas + Ferramentas Avalon", True, True),
+GOLDEN = os.path.join(os.path.dirname(__file__), "..", "tests", "golden", "v020_lite_files.txt")  # 76 arquivos 8x8 da v0.2.0 (c03656a)
+EXTRA_LITE = [r"^planks_[a-z_]+\.png$", r"^deepslate/(deepslate|cobbled_deepslate)\.png$"]  # inclusoes da v0.4.0 (alem da v0.2.0)
+# Contrato estavel dos subpacks (nao renomear/reaproveitar entre versoes): pasta -> (rotulo, texturas 8x8, minerios)
+#   minerios: None = originais | "16" = 16x16 com contorno | "8" = 8x8 sem contorno | "8o" = 8x8 com contorno
+SUBPACKS = {
+    "vanilla": ("Vanilla", False, None),
+    "texturas_leves": ("Performance (8x8)", True, "8"),
+    "texturas_leves_minerios": ("Performance + Minerios (8x8 com contorno)", True, "8o"),
+    "minerios": ("Visual (original com contorno de minerios)", False, "16"),
 }
+
+def lite_set(ref):
+    """Caminhos (relativos a textures/blocks) que sao reduzidos para 8x8: v0.2.0 + extras; exclui mers/normal/heightmap."""
+    names = set(open(GOLDEN).read().split())
+    for f in glob.glob(ref + "/textures/blocks/**/*.*", recursive=True):
+        rel = os.path.relpath(f, ref + "/textures/blocks").replace(os.sep, "/")
+        if any(re.match(rx, rel) for rx in EXTRA_LITE) and not re.search(r"_(mers|normal|heightmap)\.", rel): names.add(rel)
+    return sorted(names)
+
+def halve(im):
+    """16->8 por celula 2x2 sem zerar RGB de pixels alfa 0 (mascara de tinta do bioma em .tga):
+    alfa binario (0/255): classe majoritaria (empate = 255), RGB = media dessa classe, alfa preservado como 0/255;
+    alfa intermediario: media premultiplicada; opaco: media simples."""
+    im = im.convert("RGBA"); w, h = im.size; assert w % 2 == 0 and h % 2 == 0, im.size
+    src = im.load(); out = Image.new("RGBA", (w // 2, h // 2)); op = out.load()
+    binary = all(src[x, y][3] in (0, 255) for y in range(h) for x in range(w))
+    for y in range(h // 2):
+        for x in range(w // 2):
+            c = [src[2 * x + i, 2 * y + j] for i in (0, 1) for j in (0, 1)]
+            if binary:
+                on = [p for p in c if p[3] == 255]; off = [p for p in c if p[3] == 0]
+                g = on if len(on) >= 2 else off
+                op[x, y] = tuple(round(sum(p[k] for p in g) / len(g)) for k in range(3)) + (255 if g is on else 0,)
+            else:
+                a = sum(p[3] for p in c)
+                rgb = tuple(round(sum(p[k] * p[3] for p in c) / a) for k in range(3)) if a else (0, 0, 0)
+                op[x, y] = rgb + (round(a / 4),)
+    return out
 
 def wjson(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -78,15 +100,6 @@ def save_png(im, path):
 def clear_png(src, dst):  # mesmo tamanho, 100% transparente (neutraliza particulas fixas do motor que usam o atlas)
     im = Image.open(src); save_png(Image.new("RGBA", im.size, (0, 0, 0, 0)), dst)
 
-def simplified(src, dst):
-    name = os.path.splitext(os.path.basename(src))[0]
-    for rx, n, g, sm in SIMPLIFY:
-        if re.match(rx, name):
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            simp.simplify(Image.open(src), n, g, sm).save(dst, "TGA" if dst.endswith(".tga") else "PNG")
-            return True
-    return False
-
 def icon(path):
     raw = b"".join(b"\x00" + bytes([40, 40, 40]) * 64 for _ in range(64))
     def ch(t, b): c = struct.pack(">I", len(b)) + t + b; return c + struct.pack(">I", zlib.crc32(t + b))
@@ -106,19 +119,33 @@ def main(ref, out):
         d = water_fog(f)
         if d: wjson(f"{out}/fogs/{os.path.basename(f)}", d); nf += 1
     wjson(f"{out}/biomes_client.json", biomes(ref + "/biomes_client.json"))
-    srcs = sorted(f for f in glob.glob(ref + "/textures/blocks/*.*") if f.endswith((".png", ".tga")) and not re.search(r"_(mers|normal|heightmap)\.", f))
-    for sp, (_, want_blocks, want_tools) in SUBPACKS.items():
-        if want_blocks:
-            nb = sum(simplified(f, f"{out}/subpacks/{sp}/textures/blocks/{os.path.basename(f)}") for f in srcs)
-        if want_tools:
-            for fname, t, m in TOOLS: save_png(avalon_art.render(t, m), f"{out}/subpacks/{sp}/textures/items/{fname}.png")
+    B = ref + "/textures/blocks/"
+    lite = lite_set(ref)
+    ore_rel = sorted(os.path.relpath(f, B).replace(os.sep, "/") for f in glob.glob(B + "**/*_ore.png", recursive=True))
+    def ore_base(rel):
+        n = os.path.basename(rel)
+        return "deepslate/deepslate.png" if n.startswith("deepslate_") else ("netherrack.png" if n in ("nether_gold_ore.png", "quartz_ore.png") else "stone.png")
+    def put(img, sp, rel):
+        dst = f"{out}/subpacks/{sp}/textures/blocks/{rel}"; os.makedirs(os.path.dirname(dst), exist_ok=True)
+        img.save(dst, "TGA" if rel.endswith(".tga") else "PNG")
+    for sp, (_, want8, ore_mode) in SUBPACKS.items():
+        os.makedirs(f"{out}/subpacks/{sp}", exist_ok=True)
+        if sp == "vanilla":  # subpack vazio de recursos: so garante uma opcao explicita com texturas originais
+            open(f"{out}/subpacks/{sp}/LEIA-ME.txt", "w", newline="\n").write("Avalon Vanilla: texturas originais; so as otimizacoes basicas do pacote.\n")
+        if want8:
+            for rel in lite: put(halve(Image.open(B + rel)), sp, rel)
+        for rel in ore_rel:
+            if ore_mode is None: continue
+            r = ores.process(Image.open(B + rel), Image.open(B + ore_base(rel)))
+            put(r[{"16": "o16_out", "8": "o8", "8o": "o8_out"}[ore_mode]], sp, rel)
+    nb = len(lite)
     wjson(f"{out}/manifest.json", {
         "format_version": 2,
-        "header": {"name": "Avalon Bedrock Optimizer", "description": "Sem particulas, animacoes congeladas, agua clara. Subpacks: texturas simplificadas e ferramentas Avalon.",
+        "header": {"name": "Avalon Bedrock Optimizer", "description": "Sem particulas, animacoes congeladas, agua clara. Subpacks: Vanilla, Performance (8x8), Performance + Minerios, Visual.",
                    "uuid": UUID_PACK, "version": PACK_VERSION, "min_engine_version": MIN_ENGINE},
         "modules": [{"type": "resources", "description": "Avalon Bedrock Optimizer", "uuid": UUID_MOD, "version": PACK_VERSION}],
         "subpacks": [{"folder_name": k, "name": v[0], "memory_tier": 0} for k, v in SUBPACKS.items()]})
     icon(f"{out}/pack_icon.png")
-    print(f"particles={n} particle_textures={ntex} water_fogs={nf} simplified_blocks={nb} tools={len(TOOLS)}")
+    print(f"particles={n} particle_textures={ntex} water_fogs={nf} lite_8x8={nb} ores={len(ore_rel)}")
 
 if __name__ == "__main__": main(sys.argv[1], sys.argv[2])

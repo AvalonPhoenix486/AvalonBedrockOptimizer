@@ -203,6 +203,23 @@
         "cases": "32 PASS, 0 FAIL, 0 SKIP"
       },
       "note": "Build Resource Pack run 51839971780: reproducibilidade (JSON byte a byte, imagens por pixel) + validacao contra o oficial OK."
+    },
+    {
+      "id": "pack-0.4.0-static-20261226",
+      "timestamp": "2026-12-26",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (Pillow)",
+      "summary": {
+        "validate_pack_com_oficial": "OK (533 arquivos; 84 texturas 8x8 = halve(oficial); 18 minerios 8x8/8x8+contorno/16x16+contorno; alfa/mascara de tinta; grama; contrato de subpacks; sem override de itens; cristal)",
+        "golden_v0.2.0": "OK: 76/76 arquivos 8x8 da v0.2.0 presentes em texturas_leves",
+        "testes_negativos": "OK: 13 mutacoes reprovadas (grama RGB zerado, mascara invertida, 16x16, arquivo ausente, ferramenta, minerio sem contorno, minerio 8x8 trocado, subpack renomeado, particula, flipbook, textura de particula, cristal, vanilla com textura) + controle aprovado",
+        "build_reproduzivel": "OK: 2 builds, mesmo sha256 ea8aede2...014d",
+        "previa_visual": "conferida por mim em imagem (docs/evidencias); nao e teste no jogo",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      }
     }
   ],
   "pending_windows_tests": [

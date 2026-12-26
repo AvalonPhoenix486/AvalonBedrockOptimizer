@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "Avalon Bedrock Optimizer",
-    "description": "Sem particulas, animacoes congeladas, agua clara. Subpacks: texturas simplificadas e ferramentas Avalon.",
+    "description": "Sem particulas, animacoes congeladas, agua clara. Subpacks: Vanilla, Performance (8x8), Performance + Minerios, Visual.",
     "uuid": "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13",
     "version": [
       0,
-      3,
+      4,
       0
     ],
     "min_engine_version": [
@@ -22,25 +22,30 @@
       "uuid": "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49",
       "version": [
         0,
-        3,
+        4,
         0
       ]
     }
   ],
   "subpacks": [
     {
+      "folder_name": "vanilla",
+      "name": "Vanilla",
+      "memory_tier": 0
+    },
+    {
       "folder_name": "texturas_leves",
-      "name": "Texturas simplificadas (mesmo tamanho)",
+      "name": "Performance (8x8)",
       "memory_tier": 0
     },
     {
-      "folder_name": "ferramentas_pequenas",
-      "name": "Ferramentas Avalon (menores)",
+      "folder_name": "texturas_leves_minerios",
+      "name": "Performance + Minerios (8x8 com contorno)",
       "memory_tier": 0
     },
     {
-      "folder_name": "texturas_leves_ferramentas_pequenas",
-      "name": "Texturas simplificadas + Ferramentas Avalon",
+      "folder_name": "minerios",
+      "name": "Visual (original com contorno de minerios)",
       "memory_tier": 0
     }
   ]
