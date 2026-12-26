@@ -15,5 +15,5 @@ Limites da investigacao: o sandbox so alcanca GitHub; CurseForge e Planet Minecr
 
 ## Arquivos oficiais da Mojang (verificados)
 - Fonte: Mojang/bedrock-samples `8f675ac` = tag `v1.26.70.3` = HEAD de `main` em 2026-12-26. Existem tags de **preview** ate `v1.26.70.26-preview`; **nao existe tag 1.26.71.x**. Diferenca para o 1.26.71.1 do usuario: desconhecida; blocos novos dessa versao nao estao no inventario. O validador detecta automaticamente blocos novos assim que o SHA pinado for atualizado.
-- `terrain_texture.json`: 1386 chaves; `blocks.json`: 1383 blocos com faces por chave. `textures/blocks`: 1317 imagens de cor (PNG/TGA, fora `_mers/_normal/_heightmap`), 64 nao referenciadas pelo atlas (camas, padroes de vaso, etc.), mais 30 imagens de entidade (baus e shulkers).
+- `terrain_texture.json`: 1386 chaves; `blocks.json`: 1383 blocos com faces por chave. `textures/blocks`: 1317 imagens de cor (PNG/TGA, fora `_mers/_normal/_heightmap`), 64 nao referenciadas pelo atlas (camas, padroes de vaso, etc.), mais 29 imagens de entidade (baus e shulkers).
 - Tamanhos reais: 1207 de 16x16; o resto sao tiras animadas (16xN, 32xN, 64xN), 32x32, 64x64, 128x64 (baus duplos), 16x17 (portal do End), 24x12 e 8x8 (conduit).
