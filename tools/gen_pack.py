@@ -1,14 +1,14 @@
-"""Gera pack/ (v0.5.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
+"""Gera pack/ (v0.6.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
 Uso: python3 tools/gen_pack.py <bedrock-samples>/resource_pack <saida pack/>
 Fonte pinada: Mojang/bedrock-samples 8f675ac1018d3c170a8cc1027421275c7867ad2b
 Requer Pillow (so para texturas). Nenhum arquivo de packs de terceiros e usado.
 """
 import sys, os, re, json, shutil, glob, struct, zlib
 sys.path.insert(0, os.path.dirname(__file__))
-import jsonc, ore_border as ores, inventory as inv_
+import jsonc, ore_border as ores, inventory as inv_, item_reduce as IR, item_redraw as RD
 from PIL import Image
 
-PACK_VERSION = [0, 5, 0]
+PACK_VERSION = [0, 6, 0]
 MIN_ENGINE = [1, 20, 0]  # NAO verificado contra a versao do jogo; v0.1.0 importou no aparelho-alvo (ver docs/COMPATIBILIDADE.md)
 UUID_PACK = "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13"
 UUID_MOD = "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49"
@@ -32,6 +32,14 @@ def ore_base(rel):
     if n == "gilded_blackstone.png": return "textures/blocks/blackstone.png"
     if n.startswith("ancient_debris"): return None
     return "textures/blocks/stone.png"
+
+def expected(it, ref):
+    """Imagem 8x8 esperada e metodo para um item do inventario (nao-minerio)."""
+    src = Image.open(f"{ref}/{it['path']}")
+    if it["group"] == "items":
+        r = RD.redraw(it["path"], src, ref)
+        return r if r else IR.reduce_for(it["path"], src)
+    return halve(src), "bloco:caixa-2x2"
 
 def halve(im):
     """16->8 por celula 2x2 sem zerar RGB de pixels alfa 0 (mascara de tinta do bioma em .tga):
@@ -131,7 +139,7 @@ def main(ref, out):
                 img = {None: None, "16": r["o16_b"], "8": r["o8"], "8o": r["o8_b"]}[ore_mode]
                 if ore_mode == "8" and not want8: img = None
                 if img is not None: put(img, sp, rel)
-            elif want8 and it["convert"]: put(halve(src), sp, rel)
+            elif want8 and it["convert"]: put(expected(it, ref)[0], sp, rel)
     nb = len(conv); n_ore = sum(x["ore"] for x in inv)
     wjson(f"{out}/manifest.json", {
         "format_version": 2,

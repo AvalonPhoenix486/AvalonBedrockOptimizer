@@ -19,6 +19,8 @@ def inventory(ref):
     for f in sorted(glob.glob(ref + "/textures/blocks/**/*.*", recursive=True)):
         if not f.endswith((".png", ".tga")) or SKIP.search(f): continue
         items.append(("blocks", os.path.relpath(f, ref).replace(os.sep, "/")))
+    for f in sorted(glob.glob(ref + "/textures/items/**/*.*", recursive=True)):
+        if f.endswith((".png", ".tga")) and not SKIP.search(f): items.append(("items", os.path.relpath(f, ref).replace(os.sep, "/")))
     for pat in ENTITY_BLOCKS:
         for f in sorted(glob.glob(os.path.join(ref, pat))):
             if not SKIP.search(f): items.append(("entity", os.path.relpath(f, ref).replace(os.sep, "/")))

@@ -19,7 +19,7 @@ jobs:
           git remote add origin https://github.com/Mojang/bedrock-samples
           git config remote.origin.promisor true
           git config remote.origin.partialclonefilter blob:none
-          git sparse-checkout set --no-cone /resource_pack/particles/ /resource_pack/fogs/ /resource_pack/textures/flipbook_textures.json /resource_pack/textures/particle/ /resource_pack/textures/blocks/ /resource_pack/textures/items/ /resource_pack/biomes_client.json /resource_pack/blocks.json /resource_pack/textures/terrain_texture.json /resource_pack/textures/entity/chest/ /resource_pack/textures/entity/shulker/
+          git sparse-checkout set --no-cone /resource_pack/particles/ /resource_pack/fogs/ /resource_pack/textures/flipbook_textures.json /resource_pack/textures/particle/ /resource_pack/textures/blocks/ /resource_pack/textures/items/ /resource_pack/biomes_client.json /resource_pack/blocks.json /resource_pack/textures/terrain_texture.json /resource_pack/textures/entity/chest/ /resource_pack/textures/entity/shulker/ /resource_pack/textures/item_texture.json /resource_pack/attachables/ /resource_pack/textures/models/
           git fetch -q --depth 1 --filter=blob:none origin "$BEDROCK_SAMPLES_SHA"
           git checkout -q FETCH_HEAD
       - name: Instalar Pillow
@@ -49,7 +49,7 @@ jobs:
         run: git archive --format=zip -o /tmp/AvalonBedrockOptimizer-src.zip HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: AvalonBedrockOptimizer-v0.5.0
+          name: AvalonBedrockOptimizer-v0.6.0
           path: |
             /tmp/AvalonBedrockOptimizer.mcpack
             /tmp/AvalonBedrockOptimizer-src.zip

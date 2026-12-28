@@ -264,6 +264,23 @@
         "build_resource_pack_run": "51992567993 success (regeneracao+compare, validacao com cobertura, mcpack)",
         "minecraft": "NAO TESTADO"
       }
+    },
+    {
+      "id": "pack-0.6.0-static-20261228",
+      "timestamp": "2026-12-28",
+      "source": "linux-sandbox",
+      "category": "static_validation",
+      "executed_on": "linux-sandbox (Pillow)",
+      "summary": {
+        "validate_pack_com_oficial": "OK: 2270/2270 convertiveis em 8x8 (blocos 1312, itens 929, baus/shulkers 29; 5 excecoes), cada arquivo = metodo documentado, alfa/mascara, grama, Ore Border, tiras animadas/atlas, faces, contrato de subpacks, itens originais em Vanilla/Visual",
+        "inventario_completo": "docs/INVENTARIO_COMPLETO.csv: 2275 linhas, 2270 OK, 0 FALHA, 5 excecoes",
+        "testes_negativos": "OK: 32 mutacoes reprovadas, 0 nao detectadas, controle aprovado (inclui item esquecido, associacao trocada, armadura vestida e mob alterados, redesenho adulterado, atlas quebrado, item/bloco novo sem conversao)",
+        "revisao_visual": "5 folhas de itens + ferramentas/armas/armaduras + blocos funcionais conferidas por mim; redesenhos: corrente, frascos, flechas",
+        "build_reproduzivel": "OK: 2 builds, mesmo sha256 c65c1f95...73fd",
+        "minecraft": "NAO TESTADO",
+        "dispositivo_alvo": "NAO TESTADO",
+        "fps": "NAO MEDIDO"
+      }
     }
   ],
   "pending_windows_tests": [

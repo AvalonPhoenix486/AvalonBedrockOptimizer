@@ -5,6 +5,9 @@
 - Auditoria v0.1.1: transações persistentes + `-Recover`; backups sem seguir links; Restore em staging com limites; atualizações normal x infraestrutura; hash do ZIP via chat; fixtures (48), `Test-Infrastructure.ps1`, `model_recovery.py`.
 - Revisão estática e testes de sandbox (lint, espelho de regras, modelo do protocolo).
 
+## Concluidas (2026-12-28, v0.6.0)
+- 8x8 para itens (929), redesenhos, inventario completo, validador e testes negativos de itens.
+
 ## Concluidas (2026-12-26, v0.5.0)
 - 8x8 total por inventario automatico; Ore Border no perimetro; validador de cobertura e testes negativos.
 

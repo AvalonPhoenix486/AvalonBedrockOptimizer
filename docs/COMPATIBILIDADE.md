@@ -1,4 +1,7 @@
-# Compatibilidade (v0.5.0)
+# Compatibilidade (v0.6.0)
+
+- Itens: 929 imagens em `textures/items` + `item_texture.json` (509 chaves, 834 referencias) cruzados no validador; attachables (55) lidos: armaduras vestidas usam `textures/models/armor`, arco/besta usam `textures/items/*` (risco declarado em COBERTURA_TEXTURAS.md). Diferencas 1.26.70.3 -> 1.26.71.1: desconhecidas (sem tag); itens/blocos novos da 1.26.71.1 so entram ao atualizar o SHA e rodar o validador.
+
 
 - Atualizacao 2026-12-26: `main` de bedrock-samples ainda e `8f675ac` (= v1.26.70.3); ha tags de preview ate `v1.26.70.26-preview`, nenhuma 1.26.71.x. Caminhos e formatos conferidos contra o oficial pelo validador (inventario, terrain_texture.json, blocks.json, flipbook). Textura de bloco nova de 1.26.71.1 ficaria sem reducao ate o SHA pinado ser atualizado.
 

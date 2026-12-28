@@ -2,15 +2,14 @@
 
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.5.0 (8x8 em todos os recursos de bloco compativeis; Ore Border no perimetro; validado estaticamente; NAO testado em jogo).
+- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.6.0 (8x8 em 2270 recursos: blocos, itens, baus/shulkers; validado estaticamente; NAO testado em jogo).
 - ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI; ver TEST_RESULTS.json).
-- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.5.0 no 1.26.71.1 (blocos funcionais 8x8, baus/shulkers, Ore Border, grama).
-- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub (commits rastreaveis); pacote v0.5.0 entregue no chat.
-- PACK 0.5.0 (PACK_VERSION): base (194 particulas, texturas de particula transparentes, 83 flipbooks, agua clara, sem fog) + subpacks `vanilla`, `texturas_leves` (1341 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Ferramentas originais. VERSION da infra continua 0.1.1.
-- COBERTURA: 1346 recursos oficiais; 1341 convertidos; 5 excecoes (end_portal, end_gateway, conduit x3). docs/COBERTURA_TEXTURAS.md.
-- GRAMA: alfa = mascara de tinta preservado no 8x8 (testes + negativos). CRISTAL: intacto, nao aplicado.
-- NAO VERIFICADO: tudo no jogo (8x8 de baus/shulkers como entidade; subpack vanilla; selecao de subpacks); 1.26.71.1 sem tag oficial (ref 1.26.70.3); packs de terceiros nao baixados (docs/INVESTIGACAO_REFERENCIAS.md); FPS.
-- PROXIMA_ACAO: retorno do teste no aparelho; investigar camas/placas/bandeiras se desejado.
+- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.6.0 no 1.26.71.1 (itens/ferramentas 8x8, pocoes, baus, Ore Border, grama).
+- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub; pacote v0.6.0 entregue no chat.
+- PACK 0.6.0 (PACK_VERSION): base inalterada + subpacks `vanilla`, `texturas_leves` (2270 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Itens originais no vanilla/visual. VERSION da infra continua 0.1.1.
+- COBERTURA: docs/COBERTURA_TEXTURAS.md e docs/INVENTARIO_COMPLETO.csv (2275 recursos; 5 excecoes de bloco).
+- NAO VERIFICADO: tudo no jogo (baus/shulkers/arco/besta/compass em 8x8; subpack vanilla; selecao de subpacks); 1.26.71.1 sem tag oficial (ref 1.26.70.3); FPS.
+- PROXIMA_ACAO: retorno do teste no aparelho; ajustar icones que ficarem ruins no jogo.
 
 ## O que mudou na v0.1.1 (auditoria)
 1. Apply-Update em TRANSACAO persistente fora do projeto (state.json atomico, plan.json, journal write-ahead, rollback, backup pre-update) + `-Recover` idempotente; transacao incompleta bloqueia Apply/Validate/Checkpoint (D-013, D-014).

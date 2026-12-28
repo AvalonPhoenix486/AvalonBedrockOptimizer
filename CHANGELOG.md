@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-28) - itens em 8x8
+- 929 texturas de item (ferramentas de todos os materiais, armas, armaduras (icone), alimentos, pocoes, ovos, discos, mapas, etc.) em 8x8 nos subpacks Performance; total 2270 recursos 8x8.
+- Reducao de itens com contorno/contraste; redesenho 8x8 de correntes, frascos de pocao e flechas com pocao; modo de detalhe para cacos de ceramica, moldes e mapas.
+- Inventario completo por recurso (CSV/JSON), validador de itens e 10 novos testes negativos (item esquecido, associacao trocada, armadura vestida/mob alterados, redesenho adulterado, atlas quebrado, bloco/item novo sem conversao).
+- Preservados: 4 subpacks, Ore Border, 194 particulas, 83 animacoes, agua, sem fog, grama, itens originais no Vanilla/Visual, cristal.
+
 ## 0.5.0 (2026-12-26) - cobertura 8x8 total e Ore Border correto
 - 8x8 para todos os recursos oficiais compativeis: 1341 de 1346 (blocos funcionais, baus e shulkers incluidos); 5 excecoes documentadas. Descoberta automatica, sem lista manual.
 - Ore Borders: contorno no perimetro da face (antes: fragmentos). 21 minerios (inclui ancient debris e gilded blackstone), 16x16 e 8x8 proprio.

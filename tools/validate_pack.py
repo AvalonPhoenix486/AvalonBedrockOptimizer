@@ -67,14 +67,14 @@ for f in files:
         if pe["components"].get("minecraft:emitter_rate_manual", {}).get("max_particles") != 0: E(f"{f}: max_particles != 0")
 # imagens
 from PIL import Image
-import gen_pack as G, ore_border as OO, inventory as INV
+import gen_pack as G, ore_border as OO, inventory as INV, item_redraw as RD
 def img(f): return Image.open(f"{PACK}/{f}")
 CONTRATO = ["vanilla", "texturas_leves", "texturas_leves_minerios", "minerios"]  # contrato estavel (docs/SUBPACKS.md)
 if names != CONTRATO: E(f"subpacks fora do contrato estavel: {names}")
 for f in files:
     if not f.endswith((".png", ".tga")) or f == "pack_icon.png": continue
     if f.startswith("textures/particle/") and img(f).convert("RGBA").getchannel("A").getextrema() != (0, 0): E(f"{f}: nao esta transparente")
-    if "textures/items/" in f: E(f"{f}: ferramentas/itens devem ser as originais (sem override)")
+    if "textures/items/" in f and (not f.startswith("subpacks/") or f.split("/")[1] in ("vanilla", "minerios")): E(f"{f}: ferramentas/itens originais na base, no Vanilla e no Visual (8x8 so nos subpacks Performance)")
     if f.startswith("textures/blocks/") or f.startswith("textures/terrain"): E(f"{f}: texturas de bloco so em subpacks")
 sp_files = {n: sorted(f.split("/", 2)[2] for f in files if f.startswith(f"subpacks/{n}/")) for n in names}
 for n, fl in sp_files.items():
@@ -123,7 +123,9 @@ if REF:
                 continue
             if n == "minerios": E(f"{tag}: Visual so pode ter minerios"); continue
             if got.size != (w // 2, h // 2): E(f"{tag}: tamanho {got.size} != {(w // 2, h // 2)} (8x8 efetivo, mesma proporcao)"); continue
-            if list(got.getdata()) != list(G.halve(vi).getdata()): E(f"{tag}: difere de halve(oficial)")
+            exp, metodo = G.expected(it, REF)
+            if list(got.getdata()) != list(exp.getdata()): E(f"{tag}: difere do esperado ({metodo})")
+            if metodo.startswith("redesenho"): continue
             sv, sg = vi.load(), got.load(); bad_px = None
             for yy in range(h // 2):
                 for xx in range(w // 2):

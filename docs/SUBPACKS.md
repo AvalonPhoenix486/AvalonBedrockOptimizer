@@ -5,11 +5,11 @@ Limite real do Bedrock: **um subpack por vez** (nao ha combinacao). Por isso cad
 | Rotulo no jogo | Pasta | Texturas de bloco | Minerios |
 |---|---|---|---|
 | Vanilla | `vanilla` | originais | originais |
-| Performance (8x8) | `texturas_leves` | 1341 em 8x8 (todas as compativeis) | 8x8, sem contorno |
-| Performance + Minerios | `texturas_leves_minerios` | 1341 em 8x8 | 8x8, Ore Border 1 px |
+| Performance (8x8) | `texturas_leves` | 2270 em 8x8 (blocos e itens) | 8x8, sem contorno |
+| Performance + Minerios | `texturas_leves_minerios` | 2270 em 8x8 | 8x8, Ore Border 1 px |
 | Visual | `minerios` | originais | 16x16, Ore Border 1 px |
 
-Em todas: base comum (194 particulas neutralizadas, texturas de particula transparentes, 83 animacoes congeladas, agua clara, sem fog), ferramentas e demais itens originais.
+Em todas: base comum (194 particulas neutralizadas, texturas de particula transparentes, 83 animacoes congeladas, agua clara, sem fog), itens (ferramentas, armas, armaduras, alimentos) originais no Vanilla e no Visual; 8x8 nos dois Performance.
 
 - Personalizado: **nao viavel** (sem mistura de subpacks; o jogo nao permite escolher arquivos individuais). Nao criado.
 - `vanilla` so contem `LEIA-ME.txt`. Motivo: nao foi possivel confirmar se "nenhum subpack" fica selecionavel quando o manifest declara subpacks. Se o jogo permitir, a opcao fica redundante mas inofensiva; nao testado no aparelho.

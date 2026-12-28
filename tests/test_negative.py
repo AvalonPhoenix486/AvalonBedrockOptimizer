@@ -13,7 +13,7 @@ def mut_16(p):  # 16x16 em vez de 8x8 (regressao v0.3.0)
     f = p + SP + "texturas_leves/textures/blocks/stone.png"; Image.open(f).resize((16, 16), Image.NEAREST).save(f)
 def mut_missing(p): os.remove(p + SP + "texturas_leves/textures/blocks/cobblestone.png")
 def mut_tool(p):
-    d = p + SP + "texturas_leves/textures/items"; os.makedirs(d); Image.new("RGBA", (16, 16), (200, 0, 80, 255)).save(d + "/iron_pickaxe.png")
+    d = p + SP + "minerios/textures/items"; os.makedirs(d, exist_ok=True); Image.new("RGBA", (16, 16), (200, 0, 80, 255)).save(d + "/iron_pickaxe.png")  # ferramenta alterada no Visual
 def mut_ore_plain(p):  # minerio Visual sem contorno
     f = p + SP + "minerios/textures/blocks/iron_ore.png"; shutil.copy(REF + "/textures/blocks/iron_ore.png", f)
 def mut_ore_ref8(p):  # 8x8+contorno trocado por 8x8 sem contorno
@@ -44,7 +44,22 @@ def mut_animated(p):  # tira animada com altura quebrada
     f = p + SP + "texturas_leves/" + BL + "fire_0.png"; im = Image.open(f); im.crop((0, 0, im.width, im.height - 3)).save(f)
 def mut_ore_border_inner(p):  # contorno do 8x8 com pixel interior alterado
     f = p + SP + "texturas_leves_minerios/" + BL + "iron_ore.png"; im = Image.open(f).convert("RGBA"); im.putpixel((3, 3), (0, 0, 0, 255)); im.save(f)
-MUT = [mut_forgot_texture, mut_forgot_side, mut_functional_missing, mut_ore_variant_plain, mut_ore_fragment_outline, mut_alpha, mut_alpha_leaves, mut_animated, mut_ore_border_inner, mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
+IT = "textures/items/"
+def mut_item_forgot(p): shutil.copy(REF + "/" + IT + "diamond_sword.png", p + SP + "texturas_leves/" + IT + "diamond_sword.png")  # espada em 16x16
+def mut_item_swapped(p): shutil.copy(p + SP + "texturas_leves/" + IT + "iron_sword.png", p + SP + "texturas_leves/" + IT + "diamond_sword.png")  # associacao incorreta
+def mut_armor_worn(p):  # armadura vestida (entidade) NAO pode ser alterada
+    d = p + SP + "texturas_leves/textures/models/armor"; os.makedirs(d); Image.new("RGBA", (32, 16), (9, 9, 9, 255)).save(d + "/iron_1.png")
+def mut_mob(p):
+    d = p + SP + "texturas_leves/textures/entity/zombie"; os.makedirs(d); Image.new("RGBA", (32, 16), (9, 9, 9, 255)).save(d + "/zombie.png")
+def mut_redraw(p):
+    f = p + SP + "texturas_leves/" + IT + "chain.png"; im = Image.open(f).convert("RGBA"); im.putpixel((3, 0), (255, 0, 255, 255)); im.save(f)
+def mut_item_alpha(p):
+    f = p + SP + "texturas_leves/" + IT + "bow_standby.png"; im = Image.open(f).convert("RGBA"); px = im.load(); px[0, 0] = (50, 50, 50, 255); im.save(f)
+def mut_atlas(p):
+    f = p + SP + "texturas_leves/" + IT + "compass_atlas.png"; im = Image.open(f); im.crop((0, 0, im.width, im.height - 3)).save(f)
+def mut_item_in_visual(p): shutil.copy(REF + "/" + IT + "apple.png", p + SP + "minerios/" + IT + "apple.png") if os.makedirs(p + SP + "minerios/" + IT, exist_ok=True) is None else None
+def mut_item_in_vanilla(p): shutil.copy(REF + "/" + IT + "apple.png", p + SP + "vanilla/apple.png")
+MUT = [mut_item_forgot, mut_item_swapped, mut_armor_worn, mut_mob, mut_redraw, mut_item_alpha, mut_atlas, mut_item_in_visual, mut_item_in_vanilla, mut_forgot_texture, mut_forgot_side, mut_functional_missing, mut_ore_variant_plain, mut_ore_fragment_outline, mut_alpha, mut_alpha_leaves, mut_animated, mut_ore_border_inner, mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
 def run(p, ref=None):
     mc = p + "x.mcpack"
     with zipfile.ZipFile(mc, "w") as z:
@@ -60,7 +75,7 @@ for m in [None] + MUT:
     bad += passed != want; shutil.rmtree(t)
 # bloco novo no oficial (futura versao) sem conversao no pack: precisa ser detectado
 t = tempfile.mkdtemp() + "/"; shutil.copytree(ROOT + "/pack", t + "pack"); shutil.copytree(ROOT + "/assets", t + "assets")
-shutil.copytree(REF, t + "ref"); shutil.copy(REF + "/textures/blocks/stone.png", t + "ref/textures/blocks/bloco_novo_1_99.png")
+shutil.copytree(REF, t + "ref"); shutil.copy(REF + "/textures/blocks/stone.png", t + "ref/textures/blocks/bloco_novo_1_99.png"); shutil.copy(REF + "/textures/items/apple.png", t + "ref/textures/items/item_novo_1_99.png")
 r = run(t, t + "ref"); passed = r.returncode == 0
 print("OK  " if not passed else "FALHA", "bloco_novo_nao_convertido reprovado" if not passed else "bloco novo NAO detectado"); bad += passed; shutil.rmtree(t)
 sys.exit(1 if bad else 0)
