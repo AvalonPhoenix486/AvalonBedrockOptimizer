@@ -170,6 +170,30 @@ for e in fb:
     k = (e["atlas_tile"], e.get("atlas_index"), e.get("atlas_tile_variant"))
     if k in tiles: E(f"flipbook duplicado {k}")
     tiles.add(k)
+# HUD de durabilidade (JSON UI): referencias internas consistentes. Validacao estatica; nao prova comportamento no jogo.
+def _j(r): return json.load(open(f"{PACK}/{r}", encoding="utf-8")) if os.path.exists(f"{PACK}/{r}") else None
+_defs, _hud, _dur = _j("ui/_ui_defs.json"), _j("ui/hud_screen.json"), _j("ui/avalon_durabilidade.json")
+if not (_defs and _hud and _dur): E("HUD de durabilidade: ui/_ui_defs.json, hud_screen.json ou avalon_durabilidade.json ausente")
+else:
+    for d in _defs.get("ui_defs", []):
+        if not os.path.exists(f"{PACK}/{d}"): E(f"ui_defs aponta para arquivo inexistente: {d}")
+    if _defs.get("ui_defs") != ["ui/avalon_durabilidade.json"]: E("ui_defs deve listar so ui/avalon_durabilidade.json")
+    ns = _dur.get("namespace")
+    refs = [v for c in _hud["root_panel"]["modifications"] for v in (c["value"] if isinstance(c["value"], list) else [c["value"]]) for v in v]
+    for r in refs:
+        n, _, tgt = r.partition("@")
+        if "." not in tgt or tgt.split(".")[0] != ns or tgt.split(".")[1] not in _dur: E(f"hud_screen referencia controle inexistente: {r}")
+    fac = _dur["conteudo"]["controls"][0]["hotbar"]["factory"]["control_name"]
+    if fac.split(".")[1] not in _dur or fac.split(".")[0] != ns: E(f"factory aponta para controle inexistente: {fac}")
+    if _dur["conteudo"]["controls"][0]["hotbar"].get("collection_name") != "hotbar_items": E("HUD deve ler hotbar_items")
+    if "#item_durability_current_amount" not in json.dumps(_dur) or "#slot_selected" not in json.dumps(_dur): E("HUD sem bindings de durabilidade/slot selecionado")
+# agua: igual ao oficial exceto caustics desligado (ondas ja desligadas no oficial)
+_w, _wo = _j("water/water.json"), json.load(open(f"{REF}/water/water.json", encoding="utf-8")) if REF and os.path.exists(f"{REF}/water/water.json") else None
+if _w is None: E("water/water.json ausente")
+elif _wo is not None:
+    _e = json.loads(json.dumps(_wo)); _e["minecraft:water_settings"]["caustics"]["enabled"] = False
+    if _w != _e: E("water/water.json difere do oficial alem de caustics=false")
+if _w and (_w["minecraft:water_settings"]["caustics"]["enabled"] or _w["minecraft:water_settings"]["waves"]["enabled"]): E("agua: caustics/ondas devem estar desligados")
 # mcpack
 with zipfile.ZipFile(MCPACK) as z:
     if z.testzip() is not None: E("zip corrompido")

@@ -2,13 +2,14 @@
 
 > Fonte oficial de estado. Atualizado em 2026-12-24. Branch de trabalho: `dev/resource-pack` (main intocada em 07e9522).
 
-- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.6.0 (8x8 em 2270 recursos: blocos, itens, baus/shulkers; validado estaticamente; NAO testado em jogo).
+- ETAPA_ATUAL: Etapa 1 - Resource Pack v0.7.0 (v0.6.0 + HUD de durabilidade JSON UI + agua sem caustics; analise das 5 referencias em docs/REFERENCIAS_ANALISE.md; validado estaticamente; NAO testado em jogo).
 - ULTIMA_ETAPA_CONCLUIDA: Etapa 0 (infraestrutura v0.1.2, aprovada no Windows PS 5.1 pelo CI; ver TEST_RESULTS.json).
-- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.6.0 no 1.26.71.1 (itens/ferramentas 8x8, pocoes, baus, Ore Border, grama).
-- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub; pacote v0.6.0 entregue no chat.
+- TAREFA_EM_ANDAMENTO: usuario testar o .mcpack v0.7.0 no 1.26.71.1 (HUD de durabilidade, agua, itens 8x8, Ore Border, grama).
+- ULTIMO_CHECKPOINT: branch `dev/resource-pack` no GitHub; pacote v0.7.0 entregue no chat.
 - PACK 0.6.0 (PACK_VERSION): base inalterada + subpacks `vanilla`, `texturas_leves` (2270 texturas 8x8), `texturas_leves_minerios` (+ Ore Border 8x8), `minerios` (originais + Ore Border 16x16). Itens originais no vanilla/visual. VERSION da infra continua 0.1.1.
 - COBERTURA: docs/COBERTURA_TEXTURAS.md e docs/INVENTARIO_COMPLETO.csv (2275 recursos; 5 excecoes de bloco).
 - NAO VERIFICADO: tudo no jogo (baus/shulkers/arco/besta/compass em 8x8; subpack vanilla; selecao de subpacks); 1.26.71.1 sem tag oficial (ref 1.26.70.3); FPS.
+- PENDENTE_REFERENCIAS: pack settings (manifest format 3), sombras, render controllers; brarchive/fsb/sons nao analisados.
 - PROXIMA_ACAO: retorno do teste no aparelho; ajustar icones que ficarem ruins no jogo.
 
 ## O que mudou na v0.1.1 (auditoria)

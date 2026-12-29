@@ -1,4 +1,4 @@
-"""Gera pack/ (v0.6.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
+"""Gera pack/ (v0.7.0) a partir dos arquivos oficiais da Mojang (bedrock-samples).
 Uso: python3 tools/gen_pack.py <bedrock-samples>/resource_pack <saida pack/>
 Fonte pinada: Mojang/bedrock-samples 8f675ac1018d3c170a8cc1027421275c7867ad2b
 Requer Pillow (so para texturas). Nenhum arquivo de packs de terceiros e usado.
@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import jsonc, ore_border as ores, inventory as inv_, item_reduce as IR, item_redraw as RD
 from PIL import Image
 
-PACK_VERSION = [0, 6, 0]
+PACK_VERSION = [0, 7, 0]
 MIN_ENGINE = [1, 20, 0]  # NAO verificado contra a versao do jogo; v0.1.0 importou no aparelho-alvo (ver docs/COMPATIBILIDADE.md)
 UUID_PACK = "5f2b8c1e-3d47-4a9b-9c60-7e1a4d2f8b13"
 UUID_MOD = "a94d7e30-1c5b-4f82-b3e6-0d8c2a7f5e49"
@@ -110,6 +110,28 @@ def icon(path):
     def ch(t, b): c = struct.pack(">I", len(b)) + t + b; return c + struct.pack(">I", zlib.crc32(t + b))
     open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 9)) + ch(b"IEND", b""))
 
+def hud_durabilidade(out):
+    """HUD de durabilidade do item selecionado na hotbar (so Resource Pack, JSON UI).
+    Tecnica estudada nas referencias (collection_panel sobre hotbar_items + bindings #item_durability_*);
+    codigo escrito do zero. Sem teste no jogo: ver docs/DURABILIDADE_HUD.md."""
+    cur, tot = "#item_durability_current_amount", "#item_durability_total_amount"
+    col = lambda n: {"binding_name": n, "binding_type": "collection", "binding_collection_name": "hotbar_items"}
+    wjson(f"{out}/ui/_ui_defs.json", {"ui_defs": ["ui/avalon_durabilidade.json"]})
+    wjson(f"{out}/ui/hud_screen.json", {"root_panel": {"modifications": [{"array_name": "controls", "operation": "insert_front",
+        "value": [{"avalon_durabilidade@avalon_dur.conteudo": {}}]}]}})
+    wjson(f"{out}/ui/avalon_durabilidade.json", {"namespace": "avalon_dur",
+        "item": {"type": "panel", "size": ["100%c", "100%c"], "controls": [{"linha": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%c", "100%c"], "controls": [
+            {"aviso": {"type": "label", "text": "\u00a7c! ", "layer": 1, "shadow": True, "bindings": [col(cur), col(tot),
+                {"binding_type": "view", "source_property_name": f"(({cur} * 100) < ({tot} * 15))", "target_property_name": "#visible"}]}},
+            {"texto": {"type": "label", "text": "#text", "layer": 1, "shadow": True, "bindings": [col(cur), col(tot),
+                {"binding_type": "view", "source_property_name": f"('\u00a7f' + {cur} + '/' + {tot})", "target_property_name": "#text"}]}}]}}],
+            "bindings": [col("#slot_selected"), col(tot),
+                {"binding_type": "view", "source_property_name": f"(#slot_selected and not ({tot} = 0))", "target_property_name": "#visible"}]},
+        "conteudo": {"type": "panel", "size": ["100%c", "100%c"], "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [0, -52], "controls": [
+            {"hotbar": {"type": "collection_panel", "size": ["100%cm", "100%cm"], "collection_name": "hotbar_items",
+                "factory": {"name": "avalon_dur_factory", "control_name": "avalon_dur.item"}, "property_bag": {"#hotbar_size": 9},
+                "bindings": [{"binding_type": "view", "source_property_name": "#hotbar_size", "target_property_name": "#collection_length"}]}}]}})
+
 def main(ref, out):
     if os.path.isdir(out): shutil.rmtree(out)
     n = 0
@@ -124,6 +146,9 @@ def main(ref, out):
         d = water_fog(f)
         if d: wjson(f"{out}/fogs/{os.path.basename(f)}", d); nf += 1
     wjson(f"{out}/biomes_client.json", biomes(ref + "/biomes_client.json"))
+    hud_durabilidade(out)
+    w = json.load(open(ref + "/water/water.json", encoding="utf-8")); w["minecraft:water_settings"]["caustics"]["enabled"] = False  # unica mudanca: sem caustics; resto = oficial
+    wjson(f"{out}/water/water.json", w)
     inv = inv_.inventory(ref); conv = [x for x in inv if x["convert"]]
     def put(img, sp, rel):
         dst = f"{out}/subpacks/{sp}/{rel}"; os.makedirs(os.path.dirname(dst), exist_ok=True)

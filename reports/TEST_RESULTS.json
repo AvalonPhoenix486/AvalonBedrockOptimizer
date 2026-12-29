@@ -295,6 +295,19 @@
         "build_resource_pack_run": "52224351431 success",
         "minecraft": "NAO TESTADO"
       }
+    },
+    {
+      "id": "pack-0.7.0-static-20261228",
+      "timestamp": "2026-12-28",
+      "source": "sandbox",
+      "category": "static_validation",
+      "executed_on": "sandbox Linux (Python)",
+      "summary": {
+        "validate_pack": "OK (2270/2270 convertiveis; HUD ui e agua conferidos)",
+        "testes_negativos": "38/38 (37 mutacoes reprovadas + controle + bloco/item novo)",
+        "build_sha256": "b96021618fbb250bc9c8b2f3d89be784006aff17c71e60b04bc6fcf0ec882bf3",
+        "nao_testado": "Minecraft, aparelho, FPS, comportamento do HUD"
+      }
     }
   ],
   "pending_windows_tests": [

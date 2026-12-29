@@ -59,7 +59,16 @@ def mut_atlas(p):
     f = p + SP + "texturas_leves/" + IT + "compass_atlas.png"; im = Image.open(f); im.crop((0, 0, im.width, im.height - 3)).save(f)
 def mut_item_in_visual(p): shutil.copy(REF + "/" + IT + "apple.png", p + SP + "minerios/" + IT + "apple.png") if os.makedirs(p + SP + "minerios/" + IT, exist_ok=True) is None else None
 def mut_item_in_vanilla(p): shutil.copy(REF + "/" + IT + "apple.png", p + SP + "vanilla/apple.png")
-MUT = [mut_item_forgot, mut_item_swapped, mut_armor_worn, mut_mob, mut_redraw, mut_item_alpha, mut_atlas, mut_item_in_visual, mut_item_in_vanilla, mut_forgot_texture, mut_forgot_side, mut_functional_missing, mut_ore_variant_plain, mut_ore_fragment_outline, mut_alpha, mut_alpha_leaves, mut_animated, mut_ore_border_inner, mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
+def mut_ui_defs(p): open(p + "pack/ui/_ui_defs.json", "w").write('{"ui_defs": ["ui/inexistente.json"]}')  # ui_defs quebrado
+def mut_hud_ref(p):  # hud_screen apontando para controle que nao existe
+    f = p + "pack/ui/hud_screen.json"; open(f, "w").write(open(f).read().replace("avalon_dur.conteudo", "avalon_dur.fantasma"))
+def mut_hud_collection(p):  # HUD lendo colecao errada
+    f = p + "pack/ui/avalon_durabilidade.json"; open(f, "w").write(open(f).read().replace('"collection_name": "hotbar_items"', '"collection_name": "armor_items"'))
+def mut_caustics(p):  # agua com caustics ligado (igual ao oficial) nao pode passar
+    f = p + "pack/water/water.json"; open(f, "w").write(open(f).read().replace('"enabled": false', '"enabled": true', 1))
+def mut_water_val(p):  # valor alterado fora do contrato
+    f = p + "pack/water/water.json"; open(f, "w").write(open(f).read().replace('"octaves": 28', '"octaves": 3'))
+MUT = [mut_caustics, mut_water_val, mut_ui_defs, mut_hud_ref, mut_hud_collection, mut_item_forgot, mut_item_swapped, mut_armor_worn, mut_mob, mut_redraw, mut_item_alpha, mut_atlas, mut_item_in_visual, mut_item_in_vanilla, mut_forgot_texture, mut_forgot_side, mut_functional_missing, mut_ore_variant_plain, mut_ore_fragment_outline, mut_alpha, mut_alpha_leaves, mut_animated, mut_ore_border_inner, mut_grass_zero, mut_grass_alpha, mut_16, mut_missing, mut_tool, mut_ore_plain, mut_ore_ref8, mut_rename, mut_particle, mut_flip, mut_particle_tex, mut_crystal, mut_vanilla]
 def run(p, ref=None):
     mc = p + "x.mcpack"
     with zipfile.ZipFile(mc, "w") as z:

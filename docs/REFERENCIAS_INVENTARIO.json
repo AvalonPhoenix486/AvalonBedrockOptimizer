@@ -1,0 +1,135 @@
+{
+ "Araya": {
+  "arquivos": 341,
+  "bytes": 426591,
+  "extensoes": {
+   ".json": 326,
+   ".png": 10,
+   ".material": 5
+  },
+  "pastas": {
+   "subpacks": 243,
+   "fogs": 73,
+   "textures": 9,
+   "materials": 4,
+   "render_controllers": 4,
+   "(raiz)": 3,
+   "ui": 2,
+   "models": 2,
+   "entity": 1
+  }
+ },
+ "FPS-Optimizer-v2.10.0": {
+  "arquivos": 826,
+  "bytes": 1296709,
+  "extensoes": {
+   ".json": 473,
+   ".png": 340,
+   ".tga": 11,
+   ".ogg": 2
+  },
+  "pastas": {
+   "subpacks": 409,
+   "textures": 268,
+   "fogs": 98,
+   "particles": 14,
+   "ui": 14,
+   "render_controllers": 9,
+   "(raiz)": 4,
+   "sounds": 3,
+   "animations": 2,
+   "attachables": 1,
+   "models": 1,
+   "water": 1,
+   "shadows": 1,
+   "entity": 1
+  }
+ },
+ "Item Info+ v1.17": {
+  "arquivos": 79,
+  "bytes": 3536558,
+  "extensoes": {
+   ".lang": 59,
+   ".png": 13,
+   ".json": 6,
+   ".txt": 1
+  },
+  "pastas": {
+   "subpacks": 34,
+   "texts": 29,
+   "textures": 8,
+   "ui": 4,
+   "(raiz)": 3,
+   "font": 1
+  }
+ },
+ "ultramarine_nightfall": {
+  "arquivos": 6069,
+  "bytes": 20318954,
+  "extensoes": {
+   ".png": 5611,
+   ".tga": 288,
+   ".brarchive": 107,
+   ".lang": 30,
+   ".ogg": 14,
+   ".json": 9,
+   ".hdr": 6,
+   ".material": 3,
+   ".fsb": 1
+  },
+  "pastas": {
+   "subpacks": 4607,
+   "textures": 1376,
+   "texts": 32,
+   "__brarchive": 28,
+   "sounds": 15,
+   "font": 4,
+   "(raiz)": 3,
+   "materials": 3,
+   "ui": 1
+  }
+ },
+ "ZN Pack V7": {
+  "arquivos": 3419,
+  "bytes": 25260870,
+  "extensoes": {
+   ".png": 2365,
+   ".json": 677,
+   ".ogg": 306,
+   ".tga": 50,
+   ".mcmeta": 5,
+   ".ui": 4,
+   ".txt": 2,
+   ".material": 2,
+   ".lang": 2,
+   ".hlsl": 2,
+   ".fragment": 2,
+   ".uids": 1,
+   ".ttf": 1
+  },
+  "pastas": {
+   "textures": 2412,
+   "sounds": 307,
+   "subpacks": 258,
+   "particles": 122,
+   "ui": 75,
+   "fogs": 73,
+   "attachables": 62,
+   "betmc_res": 36,
+   "models": 26,
+   "betmc_ui": 15,
+   "(raiz)": 7,
+   "font": 4,
+   "uibt": 4,
+   "animations": 4,
+   "shaders": 4,
+   "materials": 2,
+   "render_controllers": 2,
+   "texts": 2,
+   "betmc_config": 1,
+   "animation_controllers": 1,
+   "betmc_background": 1,
+   "water": 1
+  }
+ }
+}

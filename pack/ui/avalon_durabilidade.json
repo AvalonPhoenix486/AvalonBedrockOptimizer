@@ -1,0 +1,130 @@
+{
+  "namespace": "avalon_dur",
+  "item": {
+    "type": "panel",
+    "size": [
+      "100%c",
+      "100%c"
+    ],
+    "controls": [
+      {
+        "linha": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            "100%c"
+          ],
+          "controls": [
+            {
+              "aviso": {
+                "type": "label",
+                "text": "§c! ",
+                "layer": 1,
+                "shadow": true,
+                "bindings": [
+                  {
+                    "binding_name": "#item_durability_current_amount",
+                    "binding_type": "collection",
+                    "binding_collection_name": "hotbar_items"
+                  },
+                  {
+                    "binding_name": "#item_durability_total_amount",
+                    "binding_type": "collection",
+                    "binding_collection_name": "hotbar_items"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "((#item_durability_current_amount * 100) < (#item_durability_total_amount * 15))",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            },
+            {
+              "texto": {
+                "type": "label",
+                "text": "#text",
+                "layer": 1,
+                "shadow": true,
+                "bindings": [
+                  {
+                    "binding_name": "#item_durability_current_amount",
+                    "binding_type": "collection",
+                    "binding_collection_name": "hotbar_items"
+                  },
+                  {
+                    "binding_name": "#item_durability_total_amount",
+                    "binding_type": "collection",
+                    "binding_collection_name": "hotbar_items"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "('§f' + #item_durability_current_amount + '/' + #item_durability_total_amount)",
+                    "target_property_name": "#text"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "binding_name": "#slot_selected",
+        "binding_type": "collection",
+        "binding_collection_name": "hotbar_items"
+      },
+      {
+        "binding_name": "#item_durability_total_amount",
+        "binding_type": "collection",
+        "binding_collection_name": "hotbar_items"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(#slot_selected and not (#item_durability_total_amount = 0))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "conteudo": {
+    "type": "panel",
+    "size": [
+      "100%c",
+      "100%c"
+    ],
+    "anchor_from": "bottom_middle",
+    "anchor_to": "bottom_middle",
+    "offset": [
+      0,
+      -52
+    ],
+    "controls": [
+      {
+        "hotbar": {
+          "type": "collection_panel",
+          "size": [
+            "100%cm",
+            "100%cm"
+          ],
+          "collection_name": "hotbar_items",
+          "factory": {
+            "name": "avalon_dur_factory",
+            "control_name": "avalon_dur.item"
+          },
+          "property_bag": {
+            "#hotbar_size": 9
+          },
+          "bindings": [
+            {
+              "binding_type": "view",
+              "source_property_name": "#hotbar_size",
+              "target_property_name": "#collection_length"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 (2026-12-28) - licoes das 5 referencias
+- HUD de durabilidade (durabilidade atual do item selecionado, `atual/total`, aviso `!` abaixo de 15%) por JSON UI, so Resource Pack; codigo original (`pack/ui/`).
+- Agua: `water/water.json` derivado do oficial com caustics desligado.
+- Validador: confere ui_defs/hud_screen/factory/colecao e agua == oficial exceto caustics; 5 novos testes negativos (38 no total).
+- Docs: `REFERENCIAS_ANALISE.md`, `REFERENCIAS_INVENTARIO.json`; viabilidade de info contextual corrigida.
+- Preservados: 4 subpacks, Ore Border, 194 particulas, 83 animacoes, sem fog, grama, itens, cristal. NAO testado em jogo.
+
 ## 0.6.0 (2026-12-28) - itens em 8x8
 - 929 texturas de item (ferramentas de todos os materiais, armas, armaduras (icone), alimentos, pocoes, ovos, discos, mapas, etc.) em 8x8 nos subpacks Performance; total 2270 recursos 8x8.
 - Reducao de itens com contorno/contraste; redesenho 8x8 de correntes, frascos de pocao e flechas com pocao; modo de detalhe para cacos de ceramica, moldes e mapas.

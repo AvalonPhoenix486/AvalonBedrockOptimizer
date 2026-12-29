@@ -1,6 +1,8 @@
 # Viabilidade: informacoes contextuais do item segurado (1.26.71.1)
 
-Conclusao geral: **nada disto e possivel so com Resource Pack.** JSON UI (resource pack) nao le durabilidade, fome, luz nem combustivel de um item. O caminho real e um **complemento separado** (Behavior Pack + Script API `@minecraft/server`, texto em actionbar), nunca dentro do pacote grafico. Nada foi implementado nesta versao (prioridade: regressoes). Fontes consultadas: documentacao do Script API (jaylydev scriptapi-docs v26.x, Microsoft Learn). Nao testado na 1.26.71.1; versao exata do modulo a confirmar no manifest do complemento.
+**ATUALIZACAO 2026-12-28 (v0.7.0): durabilidade ATUAL do item selecionado e possivel so com Resource Pack (JSON UI, bindings `#item_durability_*` em `hotbar_items`), provado nos arquivos de FPS Optimizer e ZN; implementado em `pack/ui/` (nao testado em jogo). Ver docs/REFERENCIAS_ANALISE.md. O restante abaixo (fome, luz, combustivel) continua valido.**
+
+Conclusao anterior (parcialmente corrigida): nada disto e possivel so com Resource Pack. JSON UI (resource pack) nao le durabilidade, fome, luz nem combustivel de um item. O caminho real e um **complemento separado** (Behavior Pack + Script API `@minecraft/server`, texto em actionbar), nunca dentro do pacote grafico. Nada foi implementado nesta versao (prioridade: regressoes). Fontes consultadas: documentacao do Script API (jaylydev scriptapi-docs v26.x, Microsoft Learn). Nao testado na 1.26.71.1; versao exata do modulo a confirmar no manifest do complemento.
 
 | Funcao | RP | Behavior Pack + Script API | Dado confiavel? | Observacao / risco |
 |---|---|---|---|---|
